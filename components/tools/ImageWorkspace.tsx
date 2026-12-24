@@ -52,13 +52,24 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const [resizeFormatSel, setResizeFormatSel] = useState<string>("Original");
 
   const runToken = useRef(0);
+  const resultRef = useRef<ProcessedImage | null>(null);
+  const sourceRef = useRef<ImageInfo | null>(null);
   const processing = status === "processing";
 
   const clearResult = useCallback(() => {
-    setResult((prev) => {
-      if (prev) URL.revokeObjectURL(prev.url);
-      return null;
-    });
+    if (resultRef.current) {
+      URL.revokeObjectURL(resultRef.current.url);
+      resultRef.current = null;
+    }
+    setResult(null);
+  }, []);
+
+  const clearSource = useCallback(() => {
+    if (sourceRef.current) {
+      URL.revokeObjectURL(sourceRef.current.previewUrl);
+      sourceRef.current = null;
+    }
+    setSource(null);
   }, []);
 
   const invalidateResult = useCallback(() => {
@@ -71,32 +82,19 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const resetAll = useCallback(() => {
     runToken.current += 1;
     clearResult();
-    setSource((prev) => {
-      if (prev) URL.revokeObjectURL(prev.previewUrl);
-      return null;
-    });
+    clearSource();
     setError(null);
     setStatus("empty");
     setZoneKey((k) => k + 1); // remount UploadZone to clear its list
-  }, [clearResult]);
+  }, [clearResult, clearSource]);
 
-  // Revoke object URLs on unmount.
+  // Revoke object URLs on unmount (refs always hold the live URLs).
   useEffect(() => {
     return () => {
       runToken.current += 1;
+      if (resultRef.current) URL.revokeObjectURL(resultRef.current.url);
+      if (sourceRef.current) URL.revokeObjectURL(sourceRef.current.previewUrl);
     };
-  }, []);
-  useEffect(() => {
-    return () => {
-      if (source) URL.revokeObjectURL(source.previewUrl);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(() => {
-    return () => {
-      if (result) URL.revokeObjectURL(result.url);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const validateFile = useCallback(async (file: File) => {
@@ -112,10 +110,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
         // removed in the zone → clear staging
         runToken.current += 1;
         clearResult();
-        setSource((prev) => {
-          if (prev) URL.revokeObjectURL(prev.previewUrl);
-          return null;
-        });
+        clearSource();
         setError(null);
         setStatus("empty");
         return;
@@ -130,10 +125,9 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
           URL.revokeObjectURL(info.previewUrl);
           return;
         }
-        setSource((prev) => {
-          if (prev) URL.revokeObjectURL(prev.previewUrl);
-          return info;
-        });
+        clearSource();
+        sourceRef.current = info;
+        setSource(info);
         if (tool.slug === "image-resizer") {
           setResWidth(String(info.width));
           setResHeight(String(info.height));
@@ -147,11 +141,11 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
         setStatus("ready");
       } catch (err) {
         if (token !== runToken.current) return;
-        setError(err instanceof Error ? err.message : "That image couldn\u2019t be loaded.");
+        setError(err instanceof Error ? err.message : "That image couldn’t be loaded.");
         setStatus("error");
       }
     },
-    [clearResult, processing, tool.slug]
+    [clearResult, clearSource, processing, tool.slug]
   );
 
   const resTarget = {
@@ -195,7 +189,9 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                 format: resolvedResizeFormat(),
               });
       if (token !== runToken.current) return;
-      setResult({ ...out, url: URL.createObjectURL(out.blob) });
+      const processed: ProcessedImage = { ...out, url: URL.createObjectURL(out.blob) };
+      resultRef.current = processed;
+      setResult(processed);
       setStatus("success");
     } catch (err) {
       if (token !== runToken.current) return;
@@ -231,7 +227,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
 
   const actionLabel =
     status === "processing"
-      ? "Processing\u2026"
+      ? "Processing…"
       : !source
         ? "Add an image first"
         : tool.slug === "image-converter"
@@ -274,10 +270,10 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
         </h1>
         <p style={{ fontSize: 13, color: "var(--faint)", marginTop: 12 }}>
           {tool.slug === "image-converter"
-            ? "JPG \u00b7 PNG \u00b7 WEBP \u00b7 processed locally"
+            ? "JPG · PNG · WEBP · processed locally"
             : tool.slug === "image-compressor"
-              ? "JPG \u00b7 WEBP \u00b7 PNG \u00b7 processed locally"
-              : "Custom size \u00b7 processed locally"}
+              ? "JPG · WEBP · PNG · processed locally"
+              : "Custom size · processed locally"}
         </p>
       </motion.div>
 
@@ -300,7 +296,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
             key={zoneKey}
             multiple={false}
             accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,image/heic,image/heif"
-            hint="JPG, PNG, WEBP, GIF, AVIF, BMP \u00b7 max 25 MB"
+            hint="JPG, PNG, WEBP, GIF, AVIF, BMP · max 25 MB"
             disabled={processing}
             validateFile={validateFile}
             onError={(msg) => {
@@ -309,6 +305,23 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
             }}
             onFiles={onFiles}
           />
+
+          {error && (status === "ready" || status === "success") && (
+            <p
+              role="alert"
+              style={{
+                marginTop: 12,
+                background: "#fdeceb",
+                color: "#b3261e",
+                borderRadius: 12,
+                padding: "10px 14px",
+                fontSize: 13,
+                lineHeight: 1.55,
+              }}
+            >
+              {error}
+            </p>
+          )}
 
           <div
             style={{
@@ -341,13 +354,13 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                   <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
                   <p style={{ fontSize: 15, fontWeight: 650, marginTop: 16 }}>
                     {tool.slug === "image-converter"
-                      ? "Converting\u2026"
+                      ? "Converting…"
                       : tool.slug === "image-compressor"
-                        ? "Compressing\u2026"
-                        : "Resizing\u2026"}
+                        ? "Compressing…"
+                        : "Resizing…"}
                   </p>
                   <p style={{ fontSize: 12.5, color: "var(--faint)", marginTop: 6 }}>
-                    In your browser \u2014 your file is never uploaded.
+                    In your browser — your file is never uploaded.
                   </p>
                 </motion.div>
               ) : status === "validating" ? (
@@ -360,7 +373,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                   style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "18px 0" }}
                 >
                   <Loader2 size={30} style={{ color: "var(--blue)", animation: "spin 1s linear infinite" }} />
-                  <p style={{ fontSize: 14.5, fontWeight: 620, marginTop: 14 }}>Checking your image\u2026</p>
+                  <p style={{ fontSize: 14.5, fontWeight: 620, marginTop: 14 }}>Checking your image…</p>
                 </motion.div>
               ) : status === "error" ? (
                 <motion.div
@@ -408,7 +421,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                     {[
                       ["Output size", formatBytes(result.size)],
                       ["Format", `${result.mime} (.${result.extension})`],
-                      ["Dimensions", `${result.width} \u00d7 ${result.height}px`],
+                      ["Dimensions", `${result.width} × ${result.height}px`],
                       [
                         "vs original",
                         change > 0
@@ -426,7 +439,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                   </dl>
                   {tool.slug === "image-compressor" && change < 0 && (
                     <p role="status" style={{ fontSize: 13, color: "#9a6a0a", background: "#fdf3e0", borderRadius: 12, padding: "10px 14px", marginTop: 14, lineHeight: 1.55 }}>
-                      This output is larger than your original \u2014 try a lower quality or a different format.
+                      This output is larger than your original — try a lower quality or a different format.
                     </p>
                   )}
                   <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
@@ -460,12 +473,12 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                     />
                   </div>
                   <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 16, fontSize: 13.5, color: "var(--muted)" }}>
-                    <span><strong style={{ color: "var(--ink)" }}>{source.width} \u00d7 {source.height}px</strong></span>
+                    <span><strong style={{ color: "var(--ink)" }}>{source.width} × {source.height}px</strong></span>
                     <span>{source.mime.replace("image/", "").toUpperCase()}</span>
                     <span>{formatBytes(source.size)}</span>
                   </div>
                   <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8, lineHeight: 1.6 }}>
-                    Ready \u2014 adjust the settings, then process.
+                    Ready — adjust the settings, then process.
                   </p>
                 </motion.div>
               ) : (
@@ -511,11 +524,11 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                 label="Convert to"
                 hint={
                   convertFormat === "jpeg" && source && (source.mime === "image/png" || source.mime === "image/webp")
-                    ? "JPG has no transparency \u2014 transparent areas become white."
+                    ? "JPG has no transparency — transparent areas become white."
                     : convertFormat === "png"
-                      ? "Lossless \u00b7 keeps transparency."
+                      ? "Lossless · keeps transparency."
                       : convertFormat === "webp"
-                        ? "Modern format \u00b7 keeps transparency."
+                        ? "Modern format · keeps transparency."
                         : undefined
                 }
               >
@@ -545,13 +558,13 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                   />
                 </Field>
                 {compressFormat === "png" ? (
-                  <Field label="Quality" hint="PNG is lossless \u2014 the quality slider doesn\u2019t apply. Size depends on the pixels themselves.">
+                  <Field label="Quality" hint="PNG is lossless — the quality slider doesn’t apply. Size depends on the pixels themselves.">
                     <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6 }}>
                       Lossless only. For a smaller file, pick JPG or WEBP above.
                     </p>
                   </Field>
                 ) : (
-                  <Field label={`Quality \u2014 ${quality}`} hint="Around 80\u201385 is the sweet spot \u2014 much smaller, visually identical.">
+                  <Field label={`Quality — ${quality}`} hint="Around 80–85 is the sweet spot — much smaller, visually identical.">
                     <input
                       type="range"
                       min={5}
@@ -587,7 +600,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                             color: quality === p.value ? "#fff" : "var(--ink-2)",
                           }}
                         >
-                          {p.label} \u00b7 {p.value}%
+                          {p.label} · {p.value}%
                         </button>
                       ))}
                     </div>
@@ -608,7 +621,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                       aria-label="Width in pixels"
                       aria-invalid={!!resDimError}
                     />
-                    <span style={{ color: "var(--faint)", fontWeight: 700 }}>\u00d7</span>
+                    <span style={{ color: "var(--faint)", fontWeight: 700 }}>×</span>
                     <input
                       style={inputStyle}
                       value={resHeight}
@@ -620,7 +633,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                   </div>
                   {source && (
                     <p style={{ fontSize: 12.5, color: "var(--faint)", marginTop: 9 }}>
-                      Original: {source.width} \u00d7 {source.height}px
+                      Original: {source.width} × {source.height}px
                     </p>
                   )}
                   {resDimError && (
@@ -658,7 +671,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                   label="Output format"
                   hint={
                     resizeFormatSel === "JPG"
-                      ? "JPG has no transparency \u2014 transparent areas become white."
+                      ? "JPG has no transparency — transparent areas become white."
                       : resizeFormatSel === "Original"
                         ? "Same format as your image where possible (GIF/AVIF become PNG)."
                         : undefined
@@ -692,7 +705,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
               </button>
             </Magnetic>
             <p style={{ fontSize: 12.5, color: "var(--faint)", textAlign: "center", marginTop: 12, lineHeight: 1.6 }}>
-              Runs entirely in your browser \u2014 nothing is uploaded.
+              Runs entirely in your browser — nothing is uploaded.
             </p>
           </div>
         </motion.section>

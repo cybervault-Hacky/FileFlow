@@ -103,8 +103,10 @@ img, svg { display: block; }
   .hero-chip { display: none !important; }
 }
 @media (max-width: 640px) {
-  .hero-sec { padding-top: 104px !important; padding-bottom: 72px !important; }
-  .hero-glass { right: 0 !important; width: 192px !important; bottom: -28px !important; }
+  .hero-sec { padding-top: 104px !important; padding-bottom: 168px !important; }
+  /* QA fix: on small screens the glass badge sat on top of the hero CTAs;
+     park it fully below the upload card instead (desktop unchanged). */
+  .hero-glass { right: 0 !important; width: 192px !important; bottom: -116px !important; }
   .steps-line { display: none !important; }
   .hide-sm { display: none !important; }
 }
@@ -117,6 +119,12 @@ img, svg { display: block; }
 @media (max-width: 380px) {
   .wrap { width: calc(100% - 32px); }
   .btn { padding-left: 20px; padding-right: 20px; }
+}
+
+/* dashboard shell: sidebar+content row on desktop, stacked column on mobile
+   (QA fix: the mobile topbar must sit above, not beside, the content) */
+@media (max-width: 1023px) {
+  .app-shell { flex-direction: column !important; align-items: stretch !important; }
 }
 
 /* hide scrollbars on chip rails */

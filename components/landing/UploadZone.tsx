@@ -67,11 +67,9 @@ export default function UploadZone({
       file: f,
     }));
     if (!next.length) return;
-    setFiles((prev) => {
-      const merged = multiple ? [...prev, ...next] : next;
-      onFiles?.(merged);
-      return merged;
-    });
+    const merged = multiple ? [...files, ...next] : next;
+    setFiles(merged);
+    onFiles?.(merged);
     setJustAdded(next[next.length - 1].name);
     window.setTimeout(() => setJustAdded(null), 2400);
   };
@@ -83,7 +81,11 @@ export default function UploadZone({
     if (e.dataTransfer.files.length) add(e.dataTransfer.files);
   };
 
-  const remove = (id: string) => setFiles((p) => p.filter((f) => f.id !== id));
+  const remove = (id: string) => {
+    const remaining = files.filter((f) => f.id !== id);
+    setFiles(remaining);
+    onFiles?.(remaining);
+  };
 
   return (
     <div>
