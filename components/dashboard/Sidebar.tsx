@@ -101,7 +101,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           Phase 1 preview
         </p>
         <p style={{ fontSize: 12.5, lineHeight: 1.6, color: "#a7adb8", marginTop: 6 }}>
-          This interface is fully interactive — processing arrives in Phase 2.
+          Processing arrives in Phase 2.
         </p>
         <Link
           href="/#pricing"

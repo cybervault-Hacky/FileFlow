@@ -11,17 +11,17 @@ const STEPS = [
   {
     n: "01",
     title: "Upload your file",
-    text: "Drag it in, or browse from your device. Images and PDFs up to 50 MB — it never leaves your browser in this preview.",
+    text: "Drag it in, or browse from your device.",
   },
   {
     n: "02",
     title: "Choose your tool",
-    text: "Convert, compress, resize, merge or split. Every setting is explained in plain language, right where you need it.",
+    text: "Convert, compress, resize, merge or split — every setting explained in plain language.",
   },
   {
     n: "03",
     title: "Download your result",
-    text: "One click and your file is ready — neatly named, correctly sized, and exactly the format you asked for.",
+    text: "One click — neatly named, correctly sized, exactly the format you asked for.",
   },
 ];
 
@@ -47,10 +47,12 @@ export function HowItWorks() {
 
         <div ref={ref} style={{ position: "relative", marginTop: 64 }}>
           <div
+            className="steps-line"
             aria-hidden
             style={{ position: "absolute", left: 0, right: 0, top: 27, height: 2, background: "var(--line)" }}
           />
           <motion.div
+            className="steps-line"
             aria-hidden
             style={{
               position: "absolute",
@@ -108,17 +110,17 @@ const WHY = [
   {
     icon: ShieldCheck,
     title: "Private by design",
-    text: "Files are processed for your task and never held hostage in an account you didn't mean to create.",
+    text: "Your files are handled for your task — no account required.",
   },
   {
     icon: Zap,
     title: "Fast, not flashy",
-    text: "No fifty-step wizards. Drop a file, pick a setting, download — the whole flow is built around one screen.",
+    text: "No fifty-step wizards. Drop a file, pick a setting, download.",
   },
   {
     icon: LayoutGrid,
     title: "One workspace",
-    text: "Every tool lives in the same calm interface, so the next file never means learning a new website.",
+    text: "Every tool in one calm interface — never learn a new website again.",
   },
 ];
 
@@ -216,7 +218,7 @@ export function WhyAndFormats() {
         </div>
       </div>
       <p style={{ textAlign: "center", fontSize: 13, color: "#8a8f9a", padding: "0 20px 30px" }}>
-        Supported formats — and the list grows with every phase.
+        Supported formats
       </p>
     </section>
   );
@@ -268,7 +270,7 @@ export function Pricing() {
           </Reveal>
           <Reveal delay={0.16}>
             <p style={{ fontSize: 15.5, color: "var(--muted)", maxWidth: 320, lineHeight: 1.65 }}>
-              Phase 1 shows the intended plans. Billing arrives with Phase 2 — nothing is charged today.
+              Billing arrives in Phase 2 — nothing is charged today.
             </p>
           </Reveal>
         </div>
@@ -329,7 +331,7 @@ const FAQS = [
   },
   {
     q: "What happens to my files?",
-    a: "In this Phase 1 preview, files never leave your browser — selection is handled entirely with local state. When processing arrives, files will be handled over encrypted connections and removed automatically after your download.",
+    a: "In this preview, files never leave your browser. When processing arrives, files will be removed automatically after download.",
   },
   {
     q: "Which formats are supported?",
@@ -337,7 +339,7 @@ const FAQS = [
   },
   {
     q: "Do I need an account?",
-    a: "No account is needed to explore the tools. Accounts, history and saved presets arrive with the next phase — the dashboard you'll see today is the real interface those features will plug into.",
+    a: "No account is needed to explore the tools. Accounts and history arrive with the next phase.",
   },
   {
     q: "Can I merge or split large PDFs?",
@@ -356,9 +358,6 @@ export function Faq() {
             <h2 className="font-display" style={{ fontSize: "clamp(34px,4.2vw,52px)", fontWeight: 730, letterSpacing: "-0.04em", lineHeight: 1.05, marginTop: 18 }}>
               Asked, <span className="font-serif-i" style={{ color: "var(--blue)" }}>answered</span>.
             </h2>
-            <p style={{ fontSize: 15.5, lineHeight: 1.7, color: "var(--muted)", marginTop: 16, maxWidth: 340 }}>
-              Something else on your mind? The dashboard is open — every control you see there is the real Phase 1 interface.
-            </p>
           </div>
         </Reveal>
         <Reveal delay={0.1}>
@@ -458,10 +457,7 @@ export function FinalCta() {
               >
                 Your next file is<br />already <span className="font-serif-i">waiting</span>.
               </h2>
-              <p style={{ fontSize: 17, color: "rgba(255,255,255,.85)", marginTop: 16 }}>
-                Open the dashboard and drop a file in — Phase 1 is fully interactive.
-              </p>
-              <Magnetic>
+                <Magnetic>
                 <Link href="/app" className="btn" style={{ background: "#fff", color: "var(--ink)", marginTop: 32 }}>
                   Open FileFlow <ArrowUpRight size={17} />
                 </Link>

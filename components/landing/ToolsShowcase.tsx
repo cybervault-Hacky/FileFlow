@@ -1,7 +1,7 @@
 "use client";
 import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } from "framer-motion";
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, RefreshCw, Minimize2, Scaling, Layers, Scissors, FolderSync } from "lucide-react";
 import { TOOLS, type Tool } from "@/lib/tools";
 import Reveal from "../animations/Reveal";
@@ -44,9 +44,11 @@ function ShowcaseCard({
   return (
     <div
       ref={container}
+      className="showcase-wrap"
       style={{ minHeight: "62vh", display: "flex", alignItems: "flex-start", justifyContent: "center" }}
     >
       <motion.article
+        className="showcase-card"
         style={{
           scale,
           top: `calc(96px + ${i * 22}px)`,
@@ -190,6 +192,14 @@ function ShowcaseCard({
 export default function ToolsShowcase() {
   const container = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 860px)");
+    const update = () => setCompact(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const { scrollYProgress } = useScroll({
     target: container,
     offset: ["start start", "end end"],
@@ -221,14 +231,14 @@ export default function ToolsShowcase() {
           </Reveal>
           <Reveal delay={0.16}>
             <p style={{ fontSize: 16, lineHeight: 1.65, color: "var(--ink-2)", maxWidth: 340 }}>
-              Keep scrolling — each tool takes the stage. Open one to see its workspace.
+              Six tools, one calm workspace.
             </p>
           </Reveal>
         </div>
 
         <div ref={container} style={{ marginTop: 56 }}>
           {TOOLS.map((tool, i) => {
-            const targetScale = reduce ? 1 : 1 - (TOOLS.length - i) * 0.045;
+            const targetScale = reduce || compact ? 1 : 1 - (TOOLS.length - i) * 0.045;
             return (
               <ShowcaseCard
                 key={tool.slug}

@@ -4,10 +4,10 @@ import { useState } from "react";
 import { Bell, Moon, Globe, ShieldCheck, ChevronRight } from "lucide-react";
 
 const PREFS = [
-  { icon: Bell, title: "Task notifications", text: "Get notified when a file is ready. Phase 1 is a local preview — preferences are stored only in this session.", key: "notif" },
-  { icon: Moon, title: "Reduce motion", text: "Honours your system setting automatically. FileFlow disables smooth scrolling and parallax when you ask it to.", key: "motion" },
-  { icon: Globe, title: "Language & region", text: "English (India) · INR pricing shown by default. Full localisation arrives with accounts.", key: "lang" },
-  { icon: ShieldCheck, title: "Privacy", text: "Nothing you select is uploaded in Phase 1. Processing, storage and retention controls ship in Phase 2.", key: "priv" },
+  { icon: Bell, title: "Task notifications", text: "Get notified when a file is ready.", key: "notif" },
+  { icon: Moon, title: "Reduce motion", text: "Honours your system setting automatically.", key: "motion" },
+  { icon: Globe, title: "Language & region", text: "English (India) · INR pricing.", key: "lang" },
+  { icon: ShieldCheck, title: "Privacy", text: "Nothing you select is uploaded in Phase 1.", key: "priv" },
 ];
 
 export default function SettingsPage() {
@@ -20,8 +20,8 @@ export default function SettingsPage() {
         <h1 className="font-display" style={{ fontSize: "clamp(30px,4vw,40px)", fontWeight: 730, letterSpacing: "-0.035em", marginTop: 14 }}>
           Settings
         </h1>
-        <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 8, maxWidth: 560, lineHeight: 1.65 }}>
-          A Phase 1 preview of account preferences. Toggles below are session-local — sign-in and syncing arrive later.
+        <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 8 }}>
+          Preferences are session-local in Phase 1.
         </p>
       </motion.div>
 
@@ -39,7 +39,7 @@ export default function SettingsPage() {
           <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 3 }}>Local preview profile · Starter plan</p>
         </div>
         <span style={{ fontSize: 12, fontWeight: 650, background: "#fdf3e0", color: "#9a6a0a", padding: "6px 12px", borderRadius: 999 }}>
-          Sign-in in Phase 2
+          Phase 2
         </span>
       </motion.div>
 

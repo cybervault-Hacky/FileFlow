@@ -18,8 +18,7 @@ export default function Footer() {
           <div>
             <Logo dark />
             <p style={{ fontSize: 14.5, lineHeight: 1.7, color: "#9aa0ad", marginTop: 18, maxWidth: 280 }}>
-              Every file. One simple workflow. Phase 1 — the complete frontend,
-              ready for processing in Phase 2.
+              Every file. One simple workflow.
             </p>
           </div>
           <nav aria-label="Tools">

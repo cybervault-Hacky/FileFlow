@@ -97,7 +97,7 @@ function ConfigPanel({ tool, files }: { tool: Tool; files: PickedFile[] }) {
     <div>
       {tool.slug === "image-converter" && (
         <>
-          <Field label="Convert to" hint="The original file is never modified — Phase 2 will produce a converted copy for download.">
+          <Field label="Convert to">
             <Segmented label="Output format" options={["JPG", "PNG", "WEBP", "AVIF"]} value={format} onChange={setFormat} />
           </Field>
           <Field label="Background (for JPG)">
@@ -108,7 +108,7 @@ function ConfigPanel({ tool, files }: { tool: Tool; files: PickedFile[] }) {
 
       {tool.slug === "image-compressor" && (
         <>
-          <Field label={`Quality — ${quality}`} hint="Around 80–85 is the sweet spot: visibly smaller, indistinguishable to the eye.">
+          <Field label={`Quality — ${quality}`} hint="80–85 is the sweet spot.">
             <input
               type="range"
               min={10}
@@ -131,7 +131,7 @@ function ConfigPanel({ tool, files }: { tool: Tool; files: PickedFile[] }) {
 
       {tool.slug === "image-resizer" && (
         <>
-          <Field label="New dimensions (px)" hint="Presets: 1920×1080 for slides, 1080×1080 for social, 800px wide for the web.">
+          <Field label="New dimensions (px)">
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <input style={inputStyle} value={width} inputMode="numeric" onChange={(e) => setWidth(e.target.value)} aria-label="Width in pixels" />
               <span style={{ color: "var(--faint)", fontWeight: 700 }}>×</span>
@@ -173,7 +173,7 @@ function ConfigPanel({ tool, files }: { tool: Tool; files: PickedFile[] }) {
       )}
 
       {tool.slug === "pdf-merger" && (
-        <Field label="Merge order" hint="Drag the grip to feel the ordering interaction — in Phase 2 this order decides the merged document.">
+        <Field label="Merge order">
           {files.length ? (
             <div style={{ display: "grid", gap: 8 }}>
               {order.map((id, idx) => {
@@ -214,7 +214,7 @@ function ConfigPanel({ tool, files }: { tool: Tool; files: PickedFile[] }) {
 
       {tool.slug === "pdf-splitter" && (
         <>
-          <Field label="Pages to extract" hint="Try “1”, “4–9” or “2, 5, 8”. Anything outside the document is ignored in Phase 2 processing.">
+          <Field label="Pages to extract" hint="e.g. 1 · 4–9 · 2, 5, 8">
             <input style={inputStyle} value={range} onChange={(e) => setRange(e.target.value)} aria-label="Page range" />
           </Field>
           <Field label="Output">
@@ -224,10 +224,9 @@ function ConfigPanel({ tool, files }: { tool: Tool; files: PickedFile[] }) {
       )}
 
       {tool.slug === "file-converter" && (
-        <Field label="We’ll suggest a tool" hint="Drop any file: images go to the image tools, PDFs to merge/split, everything else gets a recommendation.">
+        <Field label="Or jump straight in">
           <div style={{ display: "flex", gap: 10, fontSize: 13.5, color: "var(--ink-2)", lineHeight: 1.6 }}>
             <ImagePlus size={18} style={{ color: "var(--blue)", flexShrink: 0, marginTop: 2 }} />
-            <span style={{ flex: 1 }}>…or jump straight in:</span>
           </div>
           <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 12 }}>
             {["image-converter", "pdf-merger", "image-compressor"].map((s) => (
@@ -311,10 +310,7 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
         <h1 className="font-display" style={{ fontSize: "clamp(32px,4.4vw,48px)", fontWeight: 740, letterSpacing: "-0.04em", lineHeight: 1.05 }}>
           {tool.title}
         </h1>
-        <p style={{ fontSize: 16, lineHeight: 1.65, color: "var(--ink-2)", marginTop: 10, maxWidth: 620 }}>{tool.description}</p>
-        <p style={{ fontSize: 13, color: "var(--faint)", marginTop: 10 }}>
-          {tool.formats} · Phase 1 workspace preview — settings are interactive, processing arrives in Phase 2.
-        </p>
+        <p style={{ fontSize: 13, color: "var(--faint)", marginTop: 12 }}>{tool.formats}</p>
       </motion.div>
 
       <div
@@ -378,9 +374,7 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
                     {files.length ? `${files[0].name}` : "Nothing here yet"}
                   </p>
                   <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 5, maxWidth: 300, lineHeight: 1.6 }}>
-                    {files.length
-                      ? "Your file is staged locally. Adjust the settings, then run the preview."
-                      : "Add a file above and its preview will appear here — locally, in Phase 1."}
+                    {files.length ? "Adjust the settings, then run the preview." : "Add a file to see its preview here."}
                   </p>
                 </motion.div>
               )}
@@ -400,9 +394,7 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
                   <div style={{ width: "min(100%,320px)", height: 8, borderRadius: 999, background: "var(--bg-soft)", marginTop: 14, overflow: "hidden" }}>
                     <div style={{ height: "100%", width: `${progress}%`, background: "var(--blue)", borderRadius: 999, transition: "width .25s ease" }} />
                   </div>
-                  <p style={{ fontSize: 12.5, color: "var(--faint)", marginTop: 12 }}>
-                    Demonstrating the processing state only — no file is being converted.
-                  </p>
+
                 </motion.div>
               )}
 
@@ -420,8 +412,7 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
                   </span>
                   <p style={{ fontSize: 16, fontWeight: 680, marginTop: 16 }}>Preview complete</p>
                   <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 6, maxWidth: 360, lineHeight: 1.65 }}>
-                    This is the result state from Phase 1. No file was converted and nothing was
-                    downloaded — real processing ships in Phase 2.
+                    No file was converted — real processing ships in Phase 2.
                   </p>
                   <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap", justifyContent: "center" }}>
                     <button type="button" disabled className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14 }} aria-disabled="true">
@@ -468,7 +459,7 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
               </button>
             </Magnetic>
             <p style={{ fontSize: 12.5, color: "var(--faint)", textAlign: "center", marginTop: 12, lineHeight: 1.6 }}>
-              Runs a local state simulation only. FileFlow will not claim a conversion it didn’t perform.
+              Local simulation only — no conversion happens yet.
             </p>
           </div>
         </motion.section>

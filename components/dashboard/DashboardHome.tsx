@@ -74,9 +74,6 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
           <h1 className="font-display" style={{ fontSize: "clamp(30px,4vw,42px)", fontWeight: 730, letterSpacing: "-0.035em", lineHeight: 1.08 }}>
             Good morning. <span className="font-serif-i" style={{ color: "var(--blue)", fontWeight: 400 }}>Ready to work?</span>
           </h1>
-          <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 8 }}>
-            Pick up where you left off, or start something new.
-          </p>
         </motion.div>
 
         <motion.div variants={item} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
@@ -89,7 +86,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
               border: "1px solid var(--line)",
               borderRadius: 999,
               padding: "11px 17px",
-              minWidth: 210,
+              flex: "1 1 180px",
             }}
           >
             <Search size={16} style={{ color: "var(--muted)", flexShrink: 0 }} />
@@ -151,9 +148,8 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
           <h2 className="font-display" style={{ fontSize: 19, fontWeight: 700, letterSpacing: "-0.02em" }}>
             Start a new task
           </h2>
-          <p style={{ fontSize: 13, color: "var(--muted)" }}>Phase 1: files stay in your browser — pick a tool below to continue.</p>
         </div>
-        <UploadZone hint="Images & PDFs · up to 50 MB in this preview" />
+        <UploadZone hint="Images & PDFs · up to 50 MB" />
       </motion.section>
 
       {/* tools */}
@@ -239,7 +235,6 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
                   <h3 className="font-display" style={{ fontSize: 18.5, fontWeight: 700, letterSpacing: "-0.02em", marginTop: 16 }}>
                     {tool.title}
                   </h3>
-                  <p style={{ fontSize: 14, lineHeight: 1.6, color: "var(--muted)", marginTop: 6 }}>{tool.short}</p>
                   <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 20 }}>
                     <span style={{ fontSize: 12, fontWeight: 650, color: "var(--faint)", letterSpacing: "0.04em" }}>{tool.formats}</span>
                     <span
@@ -274,7 +269,6 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
           <h2 className="font-display" style={{ fontSize: 24, fontWeight: 720, letterSpacing: "-0.025em" }}>
             Recent activity
           </h2>
-          <span style={{ fontSize: 13, color: "var(--muted)" }}>Mock data · Phase 1</span>
         </div>
         <motion.div
           initial={{ opacity: 0, y: 24 }}
@@ -290,12 +284,12 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
           }}
         >
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 540 }}>
               <thead>
                 <tr style={{ textAlign: "left", fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--faint)" }}>
                   <th style={{ padding: "16px 22px", fontWeight: 650 }}>File</th>
                   <th style={{ padding: "16px 12px", fontWeight: 650 }}>Tool</th>
-                  <th style={{ padding: "16px 12px", fontWeight: 650 }}>Date</th>
+                  <th className="hide-sm" style={{ padding: "16px 12px", fontWeight: 650 }}>Date</th>
                   <th style={{ padding: "16px 12px", fontWeight: 650 }}>Status</th>
                   <th style={{ padding: "16px 22px", fontWeight: 650, textAlign: "right" }}>Action</th>
                 </tr>
@@ -318,7 +312,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
                         </span>
                       </td>
                       <td style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--ink-2)" }}>{r.tool}</td>
-                      <td style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--muted)", whiteSpace: "nowrap" }}>{r.date}</td>
+                      <td className="hide-sm" style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--muted)", whiteSpace: "nowrap" }}>{r.date}</td>
                       <td style={{ padding: "15px 12px" }}>
                         <span style={{ fontSize: 12, fontWeight: 650, background: st.bg, color: st.fg, padding: "5px 11px", borderRadius: 999, whiteSpace: "nowrap" }}>
                           {r.status}
@@ -340,9 +334,6 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             </table>
           </div>
         </motion.div>
-        <p style={{ fontSize: 12.5, color: "var(--faint)", marginTop: 12 }}>
-          Records shown are illustrative. Real history arrives with accounts in Phase 2.
-        </p>
       </section>
     </main>
   );

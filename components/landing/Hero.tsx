@@ -9,9 +9,9 @@ import DistortedGlass from "../animations/DistortedGlass";
 import UploadZone from "./UploadZone";
 
 const CHIPS = [
-  { label: "PNG → JPG", icon: RefreshCw, bg: "#245BFF", x: "-8%", y: -28, d: 0 },
-  { label: "PDF · 12 MB → 2.1 MB", icon: Minimize2, bg: "#0E9F6E", x: "86%", y: 40, d: 0 },
-  { label: "merge.pdf", icon: FileText, bg: "#E5484D", x: "-14%", y: 120, d: 0 },
+  { label: "PNG → JPG", icon: RefreshCw, bg: "#245BFF", x: "-3%", y: -28, d: 0 },
+  { label: "PDF · 12 MB → 2.1 MB", icon: Minimize2, bg: "#0E9F6E", x: "auto", y: 40, d: 0 },
+  { label: "merge.pdf", icon: FileText, bg: "#E5484D", x: "-4%", y: 120, d: 0 },
 ];
 
 export default function Hero() {
@@ -24,6 +24,7 @@ export default function Hero() {
 
   return (
     <section
+      className="hero-sec"
       ref={ref}
       style={{ position: "relative", overflow: "hidden", paddingTop: 148, paddingBottom: 90 }}
     >
@@ -84,7 +85,7 @@ export default function Hero() {
             <h1
               className="font-display"
               style={{
-                fontSize: "clamp(52px, 7.2vw, 96px)",
+                fontSize: "clamp(44px, 7.2vw, 96px)",
                 lineHeight: 0.98,
                 fontWeight: 750,
                 letterSpacing: "-0.045em",
@@ -117,8 +118,7 @@ export default function Hero() {
                 marginTop: 26,
               }}
             >
-              Convert, compress and organize your files with tools designed to
-              make work effortless.
+              Convert, compress and organize your files — effortlessly.
             </motion.p>
             <motion.div
               initial={reduce ? false : { opacity: 0, y: 20 }}
@@ -137,25 +137,6 @@ export default function Hero() {
                 </Link>
               </Magnetic>
             </motion.div>
-            <motion.div
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.9, delay: 1.2 }}
-              style={{ display: "flex", gap: 26, marginTop: 38, flexWrap: "wrap" }}
-            >
-              {[
-                ["6", "tools in one place"],
-                ["50 MB", "max file size"],
-                ["0", "sign-up to try"],
-              ].map(([n, l]) => (
-                <div key={l}>
-                  <p className="font-display" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em" }}>
-                    {n}
-                  </p>
-                  <p style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>{l}</p>
-                </div>
-              ))}
-            </motion.div>
           </motion.div>
 
           {/* right — layered upload composition */}
@@ -170,13 +151,15 @@ export default function Hero() {
               const Icon = c.icon;
               return (
                 <motion.div
+                  className="hero-chip"
                   key={c.label}
                   initial={{ opacity: 0, scale: 0.85 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ duration: 0.7, delay: 1.15 + i * 0.15, ease: [0.33, 1, 0.68, 1] }}
                   style={{
                     position: "absolute",
-                    left: c.x,
+                    left: c.x === "auto" ? "auto" : c.x,
+                    right: c.x === "auto" ? -12 : "auto",
                     top: c.y,
                     zIndex: 3,
                     display: "flex",
@@ -225,22 +208,9 @@ export default function Hero() {
                 <p style={{ fontWeight: 650, fontSize: 15, display: "flex", gap: 8, alignItems: "center" }}>
                   <FileImage size={17} style={{ color: "var(--blue)" }} /> New task
                 </p>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 700,
-                    letterSpacing: "0.08em",
-                    color: "var(--blue)",
-                    background: "var(--blue-soft)",
-                    padding: "5px 10px",
-                    borderRadius: 999,
-                  }}
-                >
-                  PHASE 1 PREVIEW
-                </span>
               </div>
               <UploadZone compact hint="Images & PDFs · stays on your device" />
-              <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
+              <div style={{ display: "flex", gap: 10, marginTop: 16, flexWrap: "wrap" }}>
                 <Link href="/app" className="btn btn-dark" style={{ flex: 1, padding: "14px 20px" }}>
                   Open in dashboard
                 </Link>
@@ -252,6 +222,7 @@ export default function Hero() {
 
             {/* distorted-glass lens badge — the one selective glass moment in the hero */}
             <motion.div
+              className="hero-glass"
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.9, delay: 1.5, ease: [0.33, 1, 0.68, 1] }}

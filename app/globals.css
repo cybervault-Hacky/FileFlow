@@ -97,6 +97,28 @@ img, svg { display: block; }
   background-size: 72px 72px;
 }
 
+/* ---------- responsive refinements (polish pass — no visual redesign) ---------- */
+/* small phones: hero chips would clip at the edges, so they step aside */
+@media (max-width: 720px) {
+  .hero-chip { display: none !important; }
+}
+@media (max-width: 640px) {
+  .hero-sec { padding-top: 104px !important; padding-bottom: 72px !important; }
+  .hero-glass { right: 0 !important; width: 192px !important; bottom: -28px !important; }
+  .steps-line { display: none !important; }
+  .hide-sm { display: none !important; }
+}
+/* tablets/phones: stacking-parallax cards become a calm vertical stack.
+   Tall sticky cards could clip their actions inside a short viewport. */
+@media (max-width: 860px) {
+  .showcase-card { position: static !important; }
+  .showcase-wrap { min-height: 0 !important; margin-bottom: 22px; }
+}
+@media (max-width: 380px) {
+  .wrap { width: calc(100% - 32px); }
+  .btn { padding-left: 20px; padding-right: 20px; }
+}
+
 /* hide scrollbars on chip rails */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
