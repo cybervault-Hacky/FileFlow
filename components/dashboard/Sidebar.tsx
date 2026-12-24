@@ -1,7 +1,7 @@
 "use client";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutGrid,
@@ -14,8 +14,11 @@ import {
   X,
   Upload,
   ArrowUpRight,
+  LogOut,
 } from "lucide-react";
 import Logo from "../layout/Logo";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { initialsFor } from "@/lib/supabase/profile";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
@@ -75,6 +78,17 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, profile, configured, signOut } = useAuth();
+  const router = useRouter();
+  const displayName =
+    profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
+
+  const handleSignOut = async () => {
+    onNavigate?.();
+    await signOut();
+    router.replace("/login");
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "22px 16px" }}>
       <Link href="/" onClick={onNavigate} aria-label="FileFlow home">
@@ -98,17 +112,21 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         }}
       >
         <p className="font-display" style={{ fontSize: 15, fontWeight: 680, letterSpacing: "-0.01em" }}>
-          Phase 1 preview
+          {user ? "History synced" : configured ? "Sign in to sync history" : "Browser-local tools"}
         </p>
         <p style={{ fontSize: 12.5, lineHeight: 1.6, color: "#a7adb8", marginTop: 6 }}>
-          Processing arrives in Phase 2.
+          {user
+            ? "Finished files are saved to your history. The files themselves never leave your browser."
+            : configured
+              ? "Create a free account and your completed conversions will be listed in Recent files."
+              : "Everything runs in your browser. Add Supabase keys to enable accounts and synced history."}
         </p>
         <Link
-          href="/#pricing"
+          href={user ? "/app/settings" : configured ? "/login" : "/#pricing"}
           onClick={onNavigate}
           style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 650, color: "#7ea2ff", marginTop: 12 }}
         >
-          View plans <ArrowUpRight size={14} />
+          {user ? "Account settings" : configured ? "Sign in" : "View plans"} <ArrowUpRight size={14} />
         </Link>
       </div>
 
@@ -128,14 +146,26 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
             fontWeight: 700,
           }}
         >
-          AR
+          {initialsFor(displayName)}
         </span>
-        <span style={{ minWidth: 0 }}>
+        <span style={{ minWidth: 0, flex: 1 }}>
           <span style={{ display: "block", fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            Alex Rivera
+            {displayName ?? "Guest"}
           </span>
-          <span style={{ fontSize: 12, color: "var(--muted)" }}>Starter plan · local preview</span>
+          <span style={{ fontSize: 12, color: "var(--muted)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {configured ? (user?.email ?? "Not signed in") : "Sign-in not configured"}
+          </span>
         </span>
+        {user && (
+          <button
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            title="Sign out"
+            style={{ width: 36, height: 36, borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", flexShrink: 0 }}
+          >
+            <LogOut size={16} />
+          </button>
+        )}
       </div>
     </div>
   );

@@ -140,7 +140,7 @@ export default function Navbar() {
 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Link
-              href="/app"
+              href="/login"
               className="desk-nav"
               style={{ fontSize: 14.5, fontWeight: 600, padding: "10px 14px", color: "var(--ink-2)" }}
             >
@@ -148,7 +148,7 @@ export default function Navbar() {
             </Link>
             <span className="desk-nav" style={{ display: "inline-flex" }}>
               <Magnetic>
-                <Link href="/app" className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14 }}>
+                <Link href="/signup" className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14 }}>
                   Get started <ArrowUpRight size={16} />
                 </Link>
               </Magnetic>

@@ -1,0 +1,104 @@
+"use client";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import AuthShell, { authInputStyle, ErrorAlert, FieldLabel } from "@/components/auth/AuthShell";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { friendlyAuthError } from "@/lib/supabase/auth-errors";
+import { postLoginPath } from "@/lib/supabase/routes";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function LoginForm() {
+  const { user, loading, signIn } = useAuth();
+  const router = useRouter();
+  const search = useSearchParams();
+  const next = postLoginPath(search.get("next"));
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Already signed in → straight to the dashboard (or the requested page).
+  useEffect(() => {
+    if (!loading && user) router.replace(next);
+  }, [loading, user, next, router]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (!EMAIL_RE.test(email.trim()))
+      return setError("Enter a valid email address.");
+    if (!password) return setError("Enter your password.");
+    setBusy(true);
+    const { error } = await signIn(email.trim(), password);
+    setBusy(false);
+    if (error) return setError(friendlyAuthError(error));
+    router.replace(next);
+  };
+
+  return (
+    <AuthShell
+      title="Welcome"
+      accent="back."
+      subtitle="Sign in to sync your processing history across devices. Your files always stay in your browser."
+    >
+      <form onSubmit={submit} noValidate style={{ display: "grid", gap: 18 }}>
+        <div>
+          <FieldLabel htmlFor="login-email">Email</FieldLabel>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            style={authInputStyle}
+          />
+        </div>
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <FieldLabel htmlFor="login-password">Password</FieldLabel>
+            <Link href="/forgot-password" style={{ fontSize: 13, fontWeight: 600, color: "var(--blue)" }}>
+              Forgot password?
+            </Link>
+          </div>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="Your password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            style={authInputStyle}
+          />
+        </div>
+        <ErrorAlert message={error} />
+        <button
+          type="submit"
+          disabled={busy}
+          className="btn btn-blue"
+          style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.7 : 1 }}
+        >
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+      <p style={{ textAlign: "center", fontSize: 14, color: "var(--muted)" }}>
+        New to FileFlow?{" "}
+        <Link href="/signup" style={{ fontWeight: 650, color: "var(--blue)" }}>
+          Create an account
+        </Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginForm />
+    </Suspense>
+  );
+}

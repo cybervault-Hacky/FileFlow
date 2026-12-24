@@ -22,6 +22,7 @@ import { convertImage } from "@/lib/image/image-converter";
 import { compressImage, QUALITY_PRESETS } from "@/lib/image/image-compressor";
 import { resizeImage, RESIZE_PRESETS } from "@/lib/image/image-resizer";
 import { sizeChangePercent } from "@/lib/image/image-processor";
+import { useRecordHistory } from "@/components/auth/useRecordHistory";
 
 type Status = "empty" | "validating" | "ready" | "processing" | "success" | "error";
 
@@ -51,6 +52,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const [lockRatio, setLockRatio] = useState(true);
   const [resizeFormatSel, setResizeFormatSel] = useState<string>("Original");
 
+  const recordHistory = useRecordHistory();
   const runToken = useRef(0);
   const resultRef = useRef<ProcessedImage | null>(null);
   const sourceRef = useRef<ImageInfo | null>(null);
@@ -193,6 +195,16 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
       resultRef.current = processed;
       setResult(processed);
       setStatus("success");
+      // Metadata-only history for signed-in users; never blocks the result.
+      recordHistory({
+        tool_type: tool.slug,
+        original_filename: source.file.name,
+        output_filename: processed.filename,
+        input_format: source.mime.split("/")[1] ?? null,
+        output_format: processed.extension || processed.format,
+        file_size_before: source.size,
+        file_size_after: processed.size,
+      });
     } catch (err) {
       if (token !== runToken.current) return;
       setError(

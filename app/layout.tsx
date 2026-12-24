@@ -10,6 +10,8 @@ import "@fontsource/instrument-serif/400-italic.css";
 import "./globals.css";
 import SmoothScroll from "@/components/animations/SmoothScroll";
 import PageTransition from "@/components/animations/PageTransition";
+import MotionPreference from "@/components/animations/MotionPreference";
+import AuthProvider from "@/components/auth/AuthProvider";
 
 export const metadata: Metadata = {
   title: "FileFlow — Every file. One simple workflow.",
@@ -22,7 +24,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <SmoothScroll>
-          <PageTransition>{children}</PageTransition>
+          <MotionPreference>
+            <AuthProvider>
+              <PageTransition>{children}</PageTransition>
+            </AuthProvider>
+          </MotionPreference>
         </SmoothScroll>
       </body>
     </html>

@@ -1,17 +1,148 @@
 "use client";
 import { motion } from "framer-motion";
-import { useState } from "react";
-import { Bell, Moon, Globe, ShieldCheck, ChevronRight } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { Bell, Moon, Globe, ShieldCheck, ChevronRight, LogOut } from "lucide-react";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { authInputStyle } from "@/components/auth/AuthShell";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { friendlyAuthError } from "@/lib/supabase/auth-errors";
+import { initialsFor, updateDisplayName } from "@/lib/supabase/profile";
+import { MOTION_PREF_EVENT, MOTION_PREF_KEY } from "@/components/animations/MotionPreference";
 
 const PREFS = [
-  { icon: Bell, title: "Task notifications", text: "Get notified when a file is ready.", key: "notif" },
-  { icon: Moon, title: "Reduce motion", text: "Honours your system setting automatically.", key: "motion" },
+  { icon: Bell, title: "Task notifications", text: "Saved on this device. FileFlow doesn’t send notification emails yet.", key: "notif" },
+  { icon: Moon, title: "Reduce motion", text: "Reduces animation across FileFlow on this device.", key: "motion" },
   { icon: Globe, title: "Language & region", text: "English (India) · INR pricing.", key: "lang" },
-  { icon: ShieldCheck, title: "Privacy", text: "Nothing you select is uploaded in Phase 1.", key: "priv" },
+  { icon: ShieldCheck, title: "Privacy", text: "Files are processed in your browser and never uploaded. History stores filenames and sizes only.", key: "priv" },
 ];
 
+const PREFS_KEY = "fileflow:prefs";
+const cardStyle: React.CSSProperties = {
+  marginTop: 22,
+  background: "var(--surface)",
+  border: "1px solid var(--line)",
+  borderRadius: 24,
+  padding: 26,
+};
+const sectionTitle: React.CSSProperties = {
+  fontSize: 16.5,
+  fontWeight: 700,
+  letterSpacing: "-0.015em",
+  marginBottom: 6,
+};
+const sectionText: React.CSSProperties = {
+  fontSize: 13.5,
+  color: "var(--muted)",
+  lineHeight: 1.6,
+  marginBottom: 16,
+};
+
 export default function SettingsPage() {
+  const { user, profile, configured, loading, signOut, updatePassword, refreshProfile } = useAuth();
+  const router = useRouter();
+
   const [on, setOn] = useState<Record<string, boolean>>({ notif: true, motion: false });
+  const [name, setName] = useState("");
+  const [nameBusy, setNameBusy] = useState(false);
+  const [nameMsg, setNameMsg] = useState<string | null>(null);
+  const [nameErr, setNameErr] = useState<string | null>(null);
+  const [pw, setPw] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [pwErr, setPwErr] = useState<string | null>(null);
+
+  const displayName =
+    profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
+
+  /* device-local preferences */
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(PREFS_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, boolean>;
+        setOn((s) => ({ ...s, ...saved }));
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  const togglePref = (key: string) => {
+    setOn((s) => {
+      const next = { ...s, [key]: !s[key] };
+      try {
+        window.localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+        if (key === "motion") {
+          window.localStorage.setItem(MOTION_PREF_KEY, next.motion ? "1" : "0");
+          window.dispatchEvent(new Event(MOTION_PREF_EVENT));
+        }
+      } catch {
+        /* storage unavailable */
+      }
+      return next;
+    });
+  };
+
+  /* seed the profile form from the real profile */
+  useEffect(() => {
+    if (profile?.display_name) setName(profile.display_name);
+    else if (user?.email) setName((n) => n || user.email!.split("@")[0]);
+  }, [profile, user]);
+
+  const saveName = async (e: FormEvent) => {
+    e.preventDefault();
+    const client = getSupabaseBrowserClient();
+    if (!client || !user) return;
+    setNameBusy(true);
+    setNameMsg(null);
+    setNameErr(null);
+    try {
+      await updateDisplayName(client, user.id, name);
+      await refreshProfile();
+      setNameMsg("Display name updated.");
+    } catch (err) {
+      setNameErr(friendlyAuthError(err));
+    } finally {
+      setNameBusy(false);
+    }
+  };
+
+  const savePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwBusy(true);
+    setPwMsg(null);
+    setPwErr(null);
+    if (pw.length < 6) {
+      setPwBusy(false);
+      return setPwErr("Use a password of at least 6 characters.");
+    }
+    if (pw !== pwConfirm) {
+      setPwBusy(false);
+      return setPwErr("Those passwords don’t match.");
+    }
+    const { error } = await updatePassword(pw);
+    setPwBusy(false);
+    if (error) return setPwErr(friendlyAuthError(error));
+    setPw("");
+    setPwConfirm("");
+    setPwMsg("Password changed. Use it next time you sign in.");
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
+    router.replace("/login");
+  };
+
+  const memberSince = (profile?.created_at || user?.created_at)
+    ? new Date(profile?.created_at || user!.created_at).toLocaleDateString(undefined, {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
 
   return (
     <main style={{ padding: "clamp(22px,3.5vw,44px)", maxWidth: 860, marginInline: "auto" }}>
@@ -21,10 +152,11 @@ export default function SettingsPage() {
           Settings
         </h1>
         <p style={{ fontSize: 15, color: "var(--muted)", marginTop: 8 }}>
-          Preferences are session-local in Phase 1.
+          Your account, profile and password — plus preferences stored on this device.
         </p>
       </motion.div>
 
+      {/* account */}
       <motion.div
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0 }}
@@ -32,17 +164,154 @@ export default function SettingsPage() {
         style={{ marginTop: 34, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: 26, display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}
       >
         <span aria-hidden style={{ width: 62, height: 62, borderRadius: 999, background: "linear-gradient(135deg, var(--blue), #8E4EC6)", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 19, fontWeight: 700 }}>
-          AR
+          {initialsFor(displayName)}
         </span>
         <div style={{ flex: 1, minWidth: 200 }}>
-          <p className="font-display" style={{ fontSize: 19, fontWeight: 700 }}>Alex Rivera</p>
-          <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 3 }}>Local preview profile · Starter plan</p>
+          <p className="font-display" style={{ fontSize: 19, fontWeight: 700 }}>
+            {!configured ? "Guest" : loading ? "Loading…" : user ? displayName ?? "FileFlow user" : "You’re signed out"}
+          </p>
+          <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 3 }}>
+            {!configured
+              ? "Sign-in isn’t configured — the tools still work without an account."
+              : loading
+                ? "Checking your session…"
+                : user
+                  ? user.email
+                  : "Sign in to sync your processing history."}
+          </p>
         </div>
-        <span style={{ fontSize: 12, fontWeight: 650, background: "#fdf3e0", color: "#9a6a0a", padding: "6px 12px", borderRadius: 999 }}>
-          Phase 2
-        </span>
+        {configured && user ? (
+          <span style={{ fontSize: 12, fontWeight: 650, background: "#e6f6ef", color: "#0b7a52", padding: "6px 12px", borderRadius: 999 }}>
+            Signed in
+          </span>
+        ) : configured && !loading ? (
+          <Link href="/login?next=/app/settings" className="btn btn-dark" style={{ padding: "11px 18px", fontSize: 13.5 }}>
+            Sign in
+          </Link>
+        ) : !configured ? (
+          <span style={{ fontSize: 12, fontWeight: 650, background: "#fdf3e0", color: "#9a6a0a", padding: "6px 12px", borderRadius: 999 }}>
+            Not configured
+          </span>
+        ) : null}
       </motion.div>
 
+      {configured && user && (
+        <>
+          {/* profile */}
+          <motion.form
+            onSubmit={saveName}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.18, ease: [0.33, 1, 0.68, 1] }}
+            style={cardStyle}
+          >
+            <h2 style={sectionTitle}>Profile</h2>
+            <p style={sectionText}>This name appears in your dashboard sidebar. It never affects your files.</p>
+            <label htmlFor="settings-name" style={{ display: "block", fontSize: 13, fontWeight: 650, marginBottom: 8 }}>
+              Display name
+            </label>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <input
+                id="settings-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={80}
+                style={{ ...authInputStyle, flex: "1 1 240px", width: "auto" }}
+              />
+              <button type="submit" disabled={nameBusy || !name.trim()} className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14, opacity: nameBusy ? 0.7 : 1 }}>
+                {nameBusy ? "Saving…" : "Save"}
+              </button>
+            </div>
+            {nameMsg && <p role="status" style={{ marginTop: 12, fontSize: 13.5, color: "#0b6e4c", fontWeight: 600 }}>{nameMsg}</p>}
+            {nameErr && <p role="alert" style={{ marginTop: 12, fontSize: 13.5, color: "#b3261e", fontWeight: 600 }}>{nameErr}</p>}
+          </motion.form>
+
+          {/* security */}
+          <motion.form
+            onSubmit={savePassword}
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.24, ease: [0.33, 1, 0.68, 1] }}
+            style={cardStyle}
+          >
+            <h2 style={sectionTitle}>Password</h2>
+            <p style={sectionText}>
+              Change the password for {user.email}.{" "}
+              <Link href="/forgot-password" style={{ color: "var(--blue)", fontWeight: 600 }}>
+                Forgot it? Request a reset link
+              </Link>
+            </p>
+            <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,220px),1fr))" }}>
+              <div>
+                <label htmlFor="settings-pw" style={{ display: "block", fontSize: 13, fontWeight: 650, marginBottom: 8 }}>
+                  New password
+                </label>
+                <input
+                  id="settings-pw"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="At least 6 characters"
+                  value={pw}
+                  onChange={(e) => setPw(e.target.value)}
+                  style={authInputStyle}
+                />
+              </div>
+              <div>
+                <label htmlFor="settings-pw-confirm" style={{ display: "block", fontSize: 13, fontWeight: 650, marginBottom: 8 }}>
+                  Confirm new password
+                </label>
+                <input
+                  id="settings-pw-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Repeat it"
+                  value={pwConfirm}
+                  onChange={(e) => setPwConfirm(e.target.value)}
+                  style={authInputStyle}
+                />
+              </div>
+            </div>
+            {pwMsg && <p role="status" style={{ marginTop: 12, fontSize: 13.5, color: "#0b6e4c", fontWeight: 600 }}>{pwMsg}</p>}
+            {pwErr && <p role="alert" style={{ marginTop: 12, fontSize: 13.5, color: "#b3261e", fontWeight: 600 }}>{pwErr}</p>}
+            <button type="submit" disabled={pwBusy} className="btn btn-dark" style={{ marginTop: 16, padding: "12px 20px", fontSize: 14, opacity: pwBusy ? 0.7 : 1 }}>
+              {pwBusy ? "Updating…" : "Change password"}
+            </button>
+          </motion.form>
+
+          {/* account info */}
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, delay: 0.3, ease: [0.33, 1, 0.68, 1] }}
+            style={cardStyle}
+          >
+            <h2 style={sectionTitle}>Account</h2>
+            <p style={sectionText}>Deleting your account isn’t available here yet — sign out anytime from here or the sidebar.</p>
+            <dl style={{ display: "grid", gap: 12, fontSize: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Email</dt>
+                <dd style={{ fontWeight: 620 }}>{user.email}</dd>
+              </div>
+              {memberSince && (
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                  <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Member since</dt>
+                  <dd style={{ fontWeight: 620 }}>{memberSince}</dd>
+                </div>
+              )}
+              <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+                <dt style={{ color: "var(--muted)", fontWeight: 600 }}>User ID</dt>
+                <dd style={{ fontFamily: "ui-monospace, monospace", fontSize: 12.5, color: "var(--ink-2)" }}>{user.id}</dd>
+              </div>
+            </dl>
+            <button onClick={handleSignOut} className="btn btn-ghost" style={{ marginTop: 18, padding: "11px 18px", fontSize: 14 }}>
+              <LogOut size={15} /> Sign out
+            </button>
+          </motion.div>
+        </>
+      )}
+
+      {/* preferences (this device) */}
       <div style={{ marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, overflow: "hidden" }}>
         {PREFS.map((p, i) => {
           const Icon = p.icon;
@@ -67,7 +336,7 @@ export default function SettingsPage() {
                   role="switch"
                   aria-checked={!!on[p.key]}
                   aria-label={p.title}
-                  onClick={() => setOn((s) => ({ ...s, [p.key]: !s[p.key] }))}
+                  onClick={() => togglePref(p.key)}
                   style={{
                     width: 52,
                     height: 30,

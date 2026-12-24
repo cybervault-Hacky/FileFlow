@@ -72,9 +72,74 @@ cannot render pages — a PDF.js preview would add a worker bundle for
 decoration, so page count + first-page size are shown instead); the per-file
 50 MB limit is a practical browser-memory guardrail.
 
+## Accounts & history (Phase 4 — Supabase)
+
+FileFlow uses Supabase for accounts and history **metadata only**. All file
+processing stays in the browser: originals and outputs are never uploaded to
+Supabase Storage (or anywhere else), and history rows store filenames,
+formats, sizes and timestamps — never file contents.
+
+- **Auth** (email/password): `/signup`, `/login`, `/forgot-password`,
+  `/reset-password`. Session persists across reloads; `/app` and
+  `/app/settings` are protected (server middleware + client guard), while
+  **all tools under `/app/tools/*` keep working without an account**.
+- **Profiles**: `public.profiles` (`id` = `auth.users.id`, `display_name`,
+  timestamps), auto-created by a trigger on signup; editable in Settings.
+- **History**: `public.file_history`, written (fire-and-forget) after each
+  successful conversion/compression/resize/merge/split for signed-in users.
+  A failed history write never blocks a download. Dashboard shows your own
+  history with per-row delete and clear-all (password change lives in
+  Settings too).
+- **Row Level Security is mandatory and on**: users can read/insert/update
+  only their own profile, and insert/read/delete only their own history
+  rows (history rows have no UPDATE policy at all). The frontend never
+  relies on client-side filtering for security.
+
+### Setup (required once per Supabase project)
+
+1. Create a project at [supabase.com](https://supabase.com) (or reuse one).
+2. **SQL**: Dashboard → **SQL Editor** → paste
+   [`supabase/migrations/20261224000000_fileflow_accounts_history.sql`](./supabase/migrations/20261224000000_fileflow_accounts_history.sql)
+   → Run. (Or with the CLI: `supabase link` then `supabase db push`.)
+3. **Auth settings** (Dashboard → Authentication → Providers → Email):
+   enable the Email provider. Decide on **“Confirm email”**: on = users
+   must click the emailed link before signing in (recommended); off =
+   accounts are usable immediately. Either way the app handles both.
+4. **Redirect URLs** (Authentication → URL Configuration): set **Site URL**
+   to your production origin (e.g. `https://your-app.vercel.app`) and add to
+   the allow list:
+   `http://localhost:3000/login`, `http://localhost:3000/reset-password`,
+   `https://your-app.vercel.app/login`,
+   `https://your-app.vercel.app/reset-password`.
+   (Wildcard `/**` on your own domains also works.)
+5. **API keys** (Project Settings → API): copy the project URL and the
+   publishable/anon key into your environment — never the service-role key
+   in client code (the app never uses one).
+
+### Environment variables
+
+\`\`\`bash
+# .env.local (local) — copy .env.example and fill in
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-publishable-or-anon-key
+\`\`\`
+
+For **Vercel**: Settings → Environment Variables → add both variables for
+Production (and Preview if desired) → redeploy. Local dev is just
+`npm run dev` with `.env.local` present.
+
+**Without these variables** the app still runs: tools work fully, and the
+auth/dashboard/settings surfaces honestly explain that sign-in isn’t
+configured instead of faking a user.
+
+Verify the Supabase layer with `npm run test:supabase` (unit tests for the
+pure logic; live Auth/RLS behaviour requires a provisioned project).
+
 ## Stack
 
 - Next.js 15 (App Router) · React 19 · TypeScript
+- `@supabase/supabase-js` + `@supabase/ssr` — Auth, profiles, history metadata (RLS-protected)
+- `pdf-lib` — in-browser PDF merge/split (lazy-loaded on PDF tool routes only)
 - `framer-motion` — entrances, page transitions, scroll-linked parallax
 - `lenis` — smooth scrolling
 - `lucide-react` — iconography

@@ -1,11 +1,10 @@
 "use client";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Bell,
-  Download,
   FileImage,
   FileText,
   FolderSync,
@@ -15,10 +14,21 @@ import {
   Scaling,
   Scissors,
   Search,
+  Trash2,
   Upload,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
-import { TOOLS, RECENT_ACTIVITY, type ToolSlug } from "@/lib/tools";
+import { TOOLS, formatBytes, type ToolSlug } from "@/lib/tools";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  clearUserHistory,
+  deleteHistoryRecord,
+  fetchUserHistory,
+  mapHistoryRow,
+} from "@/lib/supabase/history";
+import type { HistoryDisplay } from "@/lib/supabase/types";
+import { initialsFor } from "@/lib/supabase/profile";
 
 const ICONS: Record<ToolSlug, typeof RefreshCw> = {
   "image-converter": RefreshCw,
@@ -43,13 +53,74 @@ const item = {
 
 const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
   Ready: { bg: "#e6f6ef", fg: "#0b7a52" },
-  Processing: { bg: "#e8eeff", fg: "#245bff" },
-  Preview: { bg: "#fdf3e0", fg: "#9a6a0a" },
+  Failed: { bg: "#fdeceb", fg: "#b3261e" },
 };
 
 export default function DashboardHome({ initialFilter = "All tools" }: { initialFilter?: Filter }) {
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [query, setQuery] = useState("");
+  const { user, profile, configured, loading: authLoading } = useAuth();
+  const displayName =
+    profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
+
+  /* ---- real processing history (signed-in users only) ---- */
+  const [rows, setRows] = useState<HistoryDisplay[]>([]);
+  const [histLoading, setHistLoading] = useState(false);
+  const [histError, setHistError] = useState<string | null>(null);
+  const [clearArmed, setClearArmed] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !user) return;
+    setHistLoading(true);
+    setHistError(null);
+    try {
+      const data = await fetchUserHistory(client, user.id, 8);
+      setRows(data.map(mapHistoryRow));
+    } catch {
+      setHistError("We couldn’t load your history. Check your connection and try again.");
+    } finally {
+      setHistLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (configured && user) void loadHistory();
+    else setRows([]);
+  }, [configured, user, loadHistory]);
+
+  const handleDelete = async (id: string) => {
+    const client = getSupabaseBrowserClient();
+    if (!client || deletingId) return;
+    const snapshot = rows;
+    setRows((rs) => rs.filter((r) => r.id !== id));
+    setDeletingId(id);
+    setHistError(null);
+    try {
+      await deleteHistoryRecord(client, id);
+    } catch {
+      setRows(snapshot);
+      setHistError("Couldn’t delete that entry — please try again.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleClear = async () => {
+    const client = getSupabaseBrowserClient();
+    if (!client || !user) return;
+    const snapshot = rows;
+    setRows([]);
+    setClearArmed(false);
+    setHistError(null);
+    try {
+      await clearUserHistory(client, user.id);
+    } catch {
+      setRows(snapshot);
+      setHistError("Couldn’t clear your history — please try again.");
+    }
+  };
 
   const tools = useMemo(
     () =>
@@ -265,11 +336,50 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
 
       {/* recent activity */}
       <section id="recent" style={{ marginTop: 52, scrollMarginTop: 90 }} aria-label="Recent activity">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
           <h2 className="font-display" style={{ fontSize: 24, fontWeight: 720, letterSpacing: "-0.025em" }}>
             Recent activity
+            {user && rows.length > 0 && (
+              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--faint)", marginLeft: 12, letterSpacing: 0 }}>
+                {rows.length} file{rows.length === 1 ? "" : "s"}
+              </span>
+            )}
           </h2>
+          {user && rows.length > 0 && !histLoading && (
+            clearArmed ? (
+              <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                <span style={{ fontSize: 13.5, color: "#b3261e", fontWeight: 600 }}>Remove all history?</span>
+                <button
+                  onClick={handleClear}
+                  style={{ fontSize: 13, fontWeight: 650, background: "#fdeceb", color: "#b3261e", padding: "7px 13px", borderRadius: 999 }}
+                >
+                  Yes, clear all
+                </button>
+                <button
+                  onClick={() => setClearArmed(false)}
+                  style={{ fontSize: 13, fontWeight: 650, background: "var(--bg-soft)", color: "var(--ink-2)", padding: "7px 13px", borderRadius: 999 }}
+                >
+                  Cancel
+                </button>
+              </span>
+            ) : (
+              <button
+                onClick={() => setClearArmed(true)}
+                style={{ fontSize: 13, fontWeight: 650, color: "var(--muted)", padding: "7px 4px" }}
+              >
+                Clear history
+              </button>
+            )
+          )}
         </div>
+        {histError && (
+          <p role="alert" style={{ marginTop: 12, fontSize: 13.5, color: "#b3261e", background: "#fdeceb", borderRadius: 12, padding: "11px 15px" }}>
+            {histError}{" "}
+            <button onClick={() => void loadHistory()} style={{ fontWeight: 700, textDecoration: "underline" }}>
+              Retry
+            </button>
+          </p>
+        )}
         <motion.div
           initial={{ opacity: 0, y: 24 }}
           whileInView={{ opacity: 1, y: 0 }}
@@ -295,45 +405,90 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
                 </tr>
               </thead>
               <tbody>
-                {RECENT_ACTIVITY.map((r) => {
-                  const isPdf = r.type.startsWith("PDF");
-                  const st = STATUS_STYLE[r.status];
-                  return (
-                    <tr key={r.name} style={{ borderTop: "1px solid var(--line)" }}>
-                      <td style={{ padding: "15px 22px" }}>
-                        <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                          <span style={{ width: 36, height: 36, borderRadius: 11, background: "var(--bg-soft)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: isPdf ? "#E5484D" : "var(--blue)", flexShrink: 0 }}>
-                            {isPdf ? <FileText size={17} /> : <FileImage size={17} />}
+                {!configured ? (
+                  <tr style={{ borderTop: "1px solid var(--line)" }}>
+                    <td colSpan={5} style={{ padding: "26px 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.65 }}>
+                      Sign-in isn’t configured yet, so there’s no synced history to show. The tools above still
+                      process files entirely in your browser — nothing is uploaded.
+                    </td>
+                  </tr>
+                ) : authLoading || (user && histLoading) ? (
+                  <tr style={{ borderTop: "1px solid var(--line)" }}>
+                    <td colSpan={5} role="status" style={{ padding: "26px 22px", fontSize: 14, color: "var(--muted)" }}>
+                      Loading your history…
+                    </td>
+                  </tr>
+                ) : !user ? (
+                  <tr style={{ borderTop: "1px solid var(--line)" }}>
+                    <td colSpan={5} style={{ padding: "26px 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.65 }}>
+                      You’re signed out.{" "}
+                      <Link href="/login?next=/app" style={{ fontWeight: 650, color: "var(--blue)" }}>
+                        Sign in
+                      </Link>{" "}
+                      to see the files you’ve processed here.
+                    </td>
+                  </tr>
+                ) : rows.length === 0 ? (
+                  <tr style={{ borderTop: "1px solid var(--line)" }}>
+                    <td colSpan={5} style={{ padding: "26px 22px", fontSize: 14, color: "var(--muted)", lineHeight: 1.65 }}>
+                      No files yet. Convert, compress, resize, merge or split something while signed in and
+                      it will appear here.
+                    </td>
+                  </tr>
+                ) : (
+                  rows.map((r) => {
+                    const st = STATUS_STYLE[r.statusLabel] ?? STATUS_STYLE.Ready;
+                    const meta = [
+                      (r.outputFormat || r.inputFormat || "").toUpperCase() || null,
+                      r.sizeAfter != null ? formatBytes(r.sizeAfter) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
+                    return (
+                      <tr key={r.id} style={{ borderTop: "1px solid var(--line)" }}>
+                        <td style={{ padding: "15px 22px" }}>
+                          <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            <span style={{ width: 36, height: 36, borderRadius: 11, background: "var(--bg-soft)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: r.isPdf ? "#E5484D" : "var(--blue)", flexShrink: 0 }}>
+                              {r.isPdf ? <FileText size={17} /> : <FileImage size={17} />}
+                            </span>
+                            <span style={{ minWidth: 0 }}>
+                              <span style={{ display: "block", fontSize: 14, fontWeight: 620, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}>{r.outputName}</span>
+                              <span style={{ fontSize: 12, color: "var(--muted)" }}>{meta}</span>
+                            </span>
                           </span>
-                          <span>
-                            <span style={{ display: "block", fontSize: 14, fontWeight: 620 }}>{r.name}</span>
-                            <span style={{ fontSize: 12, color: "var(--muted)" }}>{r.type}</span>
+                        </td>
+                        <td style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--ink-2)" }}>{r.toolTitle}</td>
+                        <td className="hide-sm" style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--muted)", whiteSpace: "nowrap" }}>{r.dateLabel}</td>
+                        <td style={{ padding: "15px 12px" }}>
+                          <span style={{ fontSize: 12, fontWeight: 650, background: st.bg, color: st.fg, padding: "5px 11px", borderRadius: 999, whiteSpace: "nowrap" }}>
+                            {r.statusLabel}
                           </span>
-                        </span>
-                      </td>
-                      <td style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--ink-2)" }}>{r.tool}</td>
-                      <td className="hide-sm" style={{ padding: "15px 12px", fontSize: 13.5, color: "var(--muted)", whiteSpace: "nowrap" }}>{r.date}</td>
-                      <td style={{ padding: "15px 12px" }}>
-                        <span style={{ fontSize: 12, fontWeight: 650, background: st.bg, color: st.fg, padding: "5px 11px", borderRadius: 999, whiteSpace: "nowrap" }}>
-                          {r.status}
-                        </span>
-                      </td>
-                      <td style={{ padding: "15px 22px", textAlign: "right" }}>
-                        <button
-                          aria-label={`Download ${r.name} (preview)`}
-                          title="Available in Phase 2"
-                          style={{ width: 36, height: 36, borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}
-                        >
-                          <Download size={16} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                        </td>
+                        <td style={{ padding: "15px 22px", textAlign: "right" }}>
+                          <button
+                            aria-label={`Delete ${r.outputName} from history`}
+                            title="Delete from history"
+                            disabled={deletingId === r.id}
+                            onClick={() => void handleDelete(r.id)}
+                            style={{ width: 36, height: 36, borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", opacity: deletingId === r.id ? 0.5 : 1 }}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
         </motion.div>
+        {user && rows.length > 0 && (
+          <p style={{ fontSize: 12.5, color: "var(--faint)", marginTop: 12, lineHeight: 1.6 }}>
+            History stores filenames and sizes only — original files aren’t uploaded or kept, so they can’t be
+            re-downloaded from here.
+          </p>
+        )}
       </section>
     </main>
   );

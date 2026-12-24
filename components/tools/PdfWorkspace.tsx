@@ -27,6 +27,7 @@ import { mergePdfs } from "@/lib/pdf/pdf-merger";
 import { extractPages, extractSeparatePdfs } from "@/lib/pdf/pdf-splitter";
 import { parsePageRanges } from "@/lib/pdf/page-ranges";
 import { downloadPdfBlob } from "@/lib/pdf/pdf-download";
+import { useRecordHistory } from "@/components/auth/useRecordHistory";
 
 type Status = "empty" | "validating" | "ready" | "processing" | "success" | "error";
 
@@ -211,6 +212,7 @@ const ACCEPT_PDF = "application/pdf,.pdf";
 /* ================================ MERGER ================================ */
 
 function Merger({ tool }: { tool: Tool }) {
+  const recordHistory = useRecordHistory();
   const [status, setStatus] = useState<Status>("empty");
   const [entries, setEntries] = useState<PdfEntry[]>([]);
   const [result, setResult] = useState<PdfResult | null>(null);
@@ -320,6 +322,17 @@ function Merger({ tool }: { tool: Tool }) {
       resultRef.current = res;
       setResult(res);
       setStatus("success");
+      // Metadata-only history for signed-in users; never blocks the result.
+      const inputs = entriesRef.current;
+      recordHistory({
+        tool_type: tool.slug,
+        original_filename: inputs.map((e) => e.name).join(", "),
+        output_filename: res.filename,
+        input_format: "pdf",
+        output_format: "pdf",
+        file_size_before: inputs.reduce((s, e) => s + e.size, 0),
+        file_size_after: res.size,
+      });
     } catch (err) {
       if (token !== runToken.current) return;
       setError(err instanceof Error ? err.message : "Merging failed. Please try again.");
@@ -495,6 +508,7 @@ function Merger({ tool }: { tool: Tool }) {
 /* ================================ SPLITTER ================================ */
 
 function Splitter({ tool }: { tool: Tool }) {
+  const recordHistory = useRecordHistory();
   const [status, setStatus] = useState<Status>("empty");
   const [source, setSource] = useState<PdfInfo | null>(null);
   const [rangeInput, setRangeInput] = useState("");
@@ -592,6 +606,18 @@ function Splitter({ tool }: { tool: Tool }) {
       resultsRef.current = res;
       setResults(res);
       setStatus("success");
+      // Metadata-only history for signed-in users; never blocks the result.
+      for (const r of res) {
+        recordHistory({
+          tool_type: tool.slug,
+          original_filename: source.file.name,
+          output_filename: r.filename,
+          input_format: "pdf",
+          output_format: "pdf",
+          file_size_before: source.size,
+          file_size_after: r.size,
+        });
+      }
     } catch (err) {
       if (token !== runToken.current) return;
       setError(err instanceof Error ? err.message : "Extraction failed. Please try again.");
