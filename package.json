@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:image": "tsc lib/image/image-validation.ts lib/image/image-processor.ts lib/image/image-download.ts lib/image/image-converter.ts lib/image/image-compressor.ts lib/image/image-resizer.ts --outDir .test-build --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-image-engine.cjs"
+    "test:image": "tsc lib/image/image-validation.ts lib/image/image-processor.ts lib/image/image-download.ts lib/image/image-converter.ts lib/image/image-compressor.ts lib/image/image-resizer.ts --outDir .test-build --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-image-engine.cjs",
+    "test:pdf": "tsc lib/pdf/page-ranges.ts lib/pdf/pdf-validation.ts lib/pdf/pdf-merger.ts lib/pdf/pdf-splitter.ts lib/pdf/pdf-download.ts lib/pdf/types.ts --outDir .test-build-pdf --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-pdf-engine.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
@@ -17,6 +18,7 @@
     "lenis": "^1.3.4",
     "lucide-react": "^0.544.0",
     "next": "^15.5.0",
+    "pdf-lib": "^1.17.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

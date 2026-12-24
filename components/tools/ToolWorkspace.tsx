@@ -20,6 +20,7 @@ import { toolBySlug, type Tool } from "@/lib/tools";
 import Magnetic from "../animations/Magnetic";
 import { Segmented, Field } from "./controls";
 import ImageWorkspace from "./ImageWorkspace";
+import PdfWorkspace from "./PdfWorkspace";
 
 type Phase = "idle" | "processing" | "preview";
 
@@ -423,9 +424,11 @@ function LegacyWorkspace({ slug }: { slug: string }) {
 
 
 const IMAGE_SLUGS = new Set(["image-converter", "image-compressor", "image-resizer"]);
+const PDF_SLUGS = new Set(["pdf-merger", "pdf-splitter"]);
 
 export default function ToolWorkspace({ slug }: { slug: string }) {
   const tool = toolBySlug(slug);
   if (IMAGE_SLUGS.has(tool.slug)) return <ImageWorkspace tool={tool} />;
+  if (PDF_SLUGS.has(tool.slug)) return <PdfWorkspace tool={tool} />;
   return <LegacyWorkspace slug={slug} />;
 }
