@@ -9,6 +9,8 @@ export interface PickedFile {
   name: string;
   size: number;
   kind: string;
+  /** The real File object (Phase 2). Optional for Phase 1 callers. */
+  file?: File;
 }
 
 /** Reusable drag-and-drop upload zone (local state only — Phase 1).
@@ -21,6 +23,9 @@ export default function UploadZone({
   ctaLabel = "Browse files",
   multiple = true,
   onFiles,
+  disabled = false,
+  validateFile,
+  onError,
 }: {
   compact?: boolean;
   accept?: string;
@@ -28,18 +33,38 @@ export default function UploadZone({
   ctaLabel?: string;
   multiple?: boolean;
   onFiles?: (files: PickedFile[]) => void;
+  /** Blocks picking/dropping/removal (used while processing). */
+  disabled?: boolean;
+  /** Async content validator; return an error string to reject the file. */
+  validateFile?: (file: File) => Promise<string | null>;
+  onError?: (message: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [justAdded, setJustAdded] = useState<string | null>(null);
 
-  const add = (list: FileList | File[]) => {
-    const next = Array.from(list).map((f) => ({
+  const add = async (list: FileList | File[]) => {
+    if (disabled) return;
+    const incoming = Array.from(list);
+    const accepted: File[] = [];
+    for (const f of incoming) {
+      if (validateFile) {
+        const error = await validateFile(f);
+        if (error) {
+          onError?.(error);
+          continue;
+        }
+      }
+      accepted.push(f);
+    }
+    if (!accepted.length) return;
+    const next = accepted.map((f) => ({
       id: `${f.name}-${f.size}-${Math.random().toString(36).slice(2, 7)}`,
       name: f.name,
       size: f.size,
       kind: fileKind(f.name),
+      file: f,
     }));
     if (!next.length) return;
     setFiles((prev) => {
@@ -54,6 +79,7 @@ export default function UploadZone({
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
     setDragging(false);
+    if (disabled) return;
     if (e.dataTransfer.files.length) add(e.dataTransfer.files);
   };
 
@@ -63,18 +89,19 @@ export default function UploadZone({
     <div>
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled || undefined}
         aria-label="Upload files — drag and drop, or activate to browse"
-        onClick={() => inputRef.current?.click()}
+        onClick={() => { if (!disabled) inputRef.current?.click(); }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
+          if (!disabled && (e.key === "Enter" || e.key === " ")) {
             e.preventDefault();
             inputRef.current?.click();
           }
         }}
         onDragOver={(e) => {
           e.preventDefault();
-          setDragging(true);
+          if (!disabled) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
@@ -84,7 +111,8 @@ export default function UploadZone({
           background: dragging ? "var(--blue-soft)" : "var(--surface)",
           padding: compact ? "26px 22px" : "38px 26px",
           textAlign: "center",
-          cursor: "pointer",
+          cursor: disabled ? "not-allowed" : "pointer",
+          opacity: disabled ? 0.55 : 1,
           transform: dragging ? "scale(1.012)" : "scale(1)",
           transition: "border-color .25s, background .25s, transform .25s var(--ease-out)",
         }}
@@ -130,7 +158,7 @@ export default function UploadZone({
         </p>
         {justAdded && (
           <p aria-live="polite" style={{ fontSize: 12.5, color: "var(--blue)", marginTop: 8, fontWeight: 600 }}>
-            {justAdded} selected — nothing leaves your browser in Phase 1
+            {justAdded} selected — processing stays on your device
           </p>
         )}
       </div>
@@ -183,9 +211,10 @@ export default function UploadZone({
               <button
                 type="button"
                 aria-label={`Remove ${f.name}`}
+                disabled={disabled}
                 onClick={(e) => {
                   e.stopPropagation();
-                  remove(f.id);
+                  if (!disabled) remove(f.id);
                 }}
                 style={{
                   width: 30,

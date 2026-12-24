@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:image": "tsc lib/image/image-validation.ts lib/image/image-processor.ts lib/image/image-download.ts lib/image/image-converter.ts lib/image/image-compressor.ts lib/image/image-resizer.ts --outDir .test-build --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-image-engine.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

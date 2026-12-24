@@ -25,7 +25,7 @@ export const TOOLS: Tool[] = [
     description:
       "Switch any image between popular formats in seconds — without losing the look you worked hard for.",
     category: "Image tools",
-    formats: "PNG → JPG · WEBP · AVIF · SVG",
+    formats: "JPG · PNG · WEBP",
     accent: "#245BFF",
     chip: "PNG → JPG",
   },
@@ -47,7 +47,7 @@ export const TOOLS: Tool[] = [
     description:
       "Resize to pixel-perfect dimensions for social posts, documents or product pages. Lock the ratio or crop freehand.",
     category: "Image tools",
-    formats: "PX · % · PRESETS",
+    formats: "PX · PRESETS",
     accent: "#F59E0B",
     chip: "1920 × 1080",
   },
