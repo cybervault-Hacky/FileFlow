@@ -9,7 +9,8 @@
     "lint": "next lint",
     "test:image": "tsc lib/image/image-validation.ts lib/image/image-processor.ts lib/image/image-download.ts lib/image/image-converter.ts lib/image/image-compressor.ts lib/image/image-resizer.ts --outDir .test-build --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-image-engine.cjs",
     "test:pdf": "tsc lib/pdf/page-ranges.ts lib/pdf/pdf-validation.ts lib/pdf/pdf-merger.ts lib/pdf/pdf-splitter.ts lib/pdf/pdf-download.ts lib/pdf/types.ts --outDir .test-build-pdf --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-pdf-engine.cjs",
-    "test:supabase": "tsc lib/supabase/history.ts lib/supabase/auth-errors.ts lib/supabase/routes.ts lib/supabase/profile.ts lib/supabase/types.ts lib/tools.ts --outDir .test-build-supabase --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-supabase.cjs"
+    "test:supabase": "tsc lib/supabase/history.ts lib/supabase/auth-errors.ts lib/supabase/routes.ts lib/supabase/profile.ts lib/supabase/types.ts lib/tools.ts --outDir .test-build-supabase --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-supabase.cjs",
+    "test:payments": "tsc lib/payments/plans.ts lib/payments/types.ts lib/payments/config.ts lib/payments/razorpay.ts lib/payments/processor.ts --rootDir lib --outDir .test-build-payments --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-payments.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

@@ -23,6 +23,8 @@ import { compressImage, QUALITY_PRESETS } from "@/lib/image/image-compressor";
 import { resizeImage, RESIZE_PRESETS } from "@/lib/image/image-resizer";
 import { sizeChangePercent } from "@/lib/image/image-processor";
 import { useRecordHistory } from "@/components/auth/useRecordHistory";
+import { useUsageGate, useRecordUsage } from "@/components/usage/useUsageGate";
+import { USAGE_LIMIT_MESSAGE } from "@/lib/usage/client";
 
 type Status = "empty" | "validating" | "ready" | "processing" | "success" | "error";
 
@@ -53,6 +55,8 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const [resizeFormatSel, setResizeFormatSel] = useState<string>("Original");
 
   const recordHistory = useRecordHistory();
+  const ensureUsage = useUsageGate();
+  const recordUsageOnce = useRecordUsage();
   const runToken = useRef(0);
   const resultRef = useRef<ProcessedImage | null>(null);
   const sourceRef = useRef<ImageInfo | null>(null);
@@ -170,6 +174,11 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const run = async () => {
     if (!source || processing) return;
     if (tool.slug === "image-resizer" && resDimError) return;
+    if (!(await ensureUsage())) {
+      setError(USAGE_LIMIT_MESSAGE);
+      setStatus("error");
+      return;
+    }
     const token = ++runToken.current;
     setStatus("processing");
     setError(null);
@@ -195,6 +204,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
       resultRef.current = processed;
       setResult(processed);
       setStatus("success");
+      recordUsageOnce(tool.slug);
       // Metadata-only history for signed-in users; never blocks the result.
       recordHistory({
         tool_type: tool.slug,

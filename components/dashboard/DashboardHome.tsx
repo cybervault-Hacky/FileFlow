@@ -18,6 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
+import UsageCard from "@/components/dashboard/UsageCard";
 import AnimatedNumber from "@/components/animations/AnimatedNumber";
 import { TOOLS, formatBytes, type ToolSlug } from "@/lib/tools";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -334,6 +335,9 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
         </div>
         <UploadZone hint="Images & PDFs · up to 50 MB" />
       </motion.section>
+
+      {/* plan & usage (server-authoritative counts) */}
+      <UsageCard />
 
       {/* tools */}
       <section id="tools" style={{ marginTop: 48, scrollMarginTop: 90 }} aria-label="Tools">
