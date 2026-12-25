@@ -80,6 +80,7 @@ check("every error code has a user-facing message", () => {
     "invalid_code", "code_disabled", "code_expired", "code_exhausted",
     "already_redeemed", "referral_already_applied", "self_referral",
     "cannot_redeem_own_code", "email_not_verified", "developer_required",
+    "invalid_days", "invalid_reward_type", "paid_subscription_active",
   ]) {
     assert.ok(typeof v.REDEEM_MESSAGES[code] === "string" && v.REDEEM_MESSAGES[code].length > 8, code);
   }
@@ -161,6 +162,56 @@ check("migration: ledger accepts redeem_code reason; referral pays invitee 20 + 
 check("credit store + UsageCard understand the redeem_code ledger reason", () => {
   assert.ok(read("lib/credits/store.ts").includes('"redeem_code"'));
   assert.ok(read("components/dashboard/UsageCard.tsx").includes('tx.reason === "redeem_code"'));
+});
+
+check("pro-days input bounds: integer 1..365; reward type defaults to credits", () => {
+  assert.equal(v.parseDaysInput(2), 2);
+  assert.equal(v.parseDaysInput("48"), 48);
+  assert.equal(v.parseDaysInput(365), 365);
+  for (const bad of [0, -1, 1.5, 366, "x", "", null, undefined]) {
+    assert.equal(v.parseDaysInput(bad), null, `expected null for ${String(bad)}`);
+  }
+  assert.equal(v.parseRewardTypeInput(undefined), "credits");
+  assert.equal(v.parseRewardTypeInput(""), "credits");
+  assert.equal(v.parseRewardTypeInput("credits"), "credits");
+  assert.equal(v.parseRewardTypeInput("pro_days"), "pro_days");
+  assert.equal(v.parseRewardTypeInput("team_days"), null);
+  assert.equal(v.parseRewardTypeInput(42), null);
+});
+
+check("pro-days codes: API validates days, stores reward_type/days, claim passes server reward through", () => {
+  assert.ok(codesRoute.includes("parseRewardTypeInput"), "codes route parses reward type");
+  assert.ok(codesRoute.includes("parseDaysInput"), "codes route parses pro days");
+  assert.ok(codesRoute.includes("reward_type: rewardType"), "codes route stores reward_type server-side");
+  assert.ok(codesRoute.includes("reward_days: days"), "codes route stores reward_days server-side");
+  assert.ok(claimRoute.includes("paid_subscription_active: 409"), "claim route maps paid protection to 409");
+  assert.ok(claimRoute.includes("rewardType: result?.reward_type"), "claim response carries server reward type");
+  assert.ok(claimRoute.includes("expiresAt: result?.expires_at"), "claim response carries server expiry");
+  assert.ok(redeemServer.includes("rewardType"), "code mapping exposes rewardType");
+  assert.ok(redeemServer.includes("days:"), "code mapping exposes days");
+});
+
+check("Settings UI renders rewards dynamically — no hardcoded codes or amounts", () => {
+  assert.ok(!section.includes("FILEFLOW404"), "no specific credit code hardcoded in UI");
+  assert.ok(!section.includes("PROFINDER"), "no specific pro code hardcoded in UI");
+  assert.ok(section.includes("rewardDescription"), "UI describes rewards from code data");
+  assert.ok(section.includes("days of Pro"), "UI can describe pro-days rewards");
+  assert.ok(section.includes("parseDaysInput"), "UI validates pro days before submit");
+  assert.ok(section.includes('body.rewardType === "pro_days"'), "claim success branches on server reward type");
+});
+
+check("pro-reward migration: atomic grant via admin_membership_grants, paid protected, expiry extends", () => {
+  const m30 = read("supabase/migrations/20261230000000_redeem_code_pro_reward.sql");
+  assert.ok(m30.includes("reward_type"), "adds reward_type");
+  assert.ok(m30.includes("reward_days"), "adds reward_days");
+  assert.ok(m30.includes("'pro_days'"), "pro_days reward type");
+  assert.ok(m30.includes("insert into public.admin_membership_grants"), "grants via the existing manual-grant table");
+  assert.ok(m30.includes("ff_admin_paid_tier"), "paid tier checked inside the RPC");
+  assert.ok(m30.includes("paid_subscription_active"), "paid users rejected before recording");
+  assert.ok(m30.includes("greatest(v_existing.expires_at"), "existing grant expiry never shortened");
+  assert.ok(m30.includes("interval '1 day'"), "expiry = redemption + reward_days");
+  assert.ok(m30.includes("plan_entitlements"), "migration documents that no paid rows are fabricated");
+  assert.ok(!m30.includes("insert into public.plan_entitlements"), "never writes fake paid entitlements");
 });
 
 console.log(`\nAll ${passed} redeem checks passed.`);

@@ -11,12 +11,14 @@ import {
   normalizeCode,
   parseCreditsInput,
   parseMaxUsesInput,
+  parseDaysInput,
   REDEEM_MESSAGES,
 } from "@/lib/redeem/validate";
 
 /**
  * Settings → Redeem Code.
- * Regular users redeem Developer reward codes or friend invitation
+ * Regular users redeem Developer reward codes (bonus credits, or
+ * days of Pro — always the server-stored reward) or friend invitation
  * codes (20 bonus credits for the claimer; the inviter's existing 40
  * is credited server-side). The Developer additionally sees code
  * creation/management here — visibility only: every API route
@@ -27,6 +29,8 @@ interface RedeemCodeInfo {
   id: string;
   code: string;
   credits: number;
+  rewardType: "credits" | "pro_days";
+  days: number | null;
   maxUses: number;
   usesCount: number;
   remainingUses: number;
@@ -76,6 +80,10 @@ const errStyle: React.CSSProperties = {
   lineHeight: 1.6,
 };
 
+function rewardDescription(c: Pick<RedeemCodeInfo, "rewardType" | "credits" | "days">): string {
+  return c.rewardType === "pro_days" ? `${c.days ?? "?"} days of Pro` : `${c.credits} credits`;
+}
+
 const STATUS_CHIP: Record<RedeemCodeInfo["status"], { label: string; bg: string; fg: string }> = {
   active: { label: "Active", bg: "#e6f6ef", fg: "#0b6e4c" },
   disabled: { label: "Disabled", bg: "var(--bg-soft)", fg: "var(--ink-2)" },
@@ -111,6 +119,8 @@ export default function RedeemSection() {
   const [codesErr, setCodesErr] = useState<string | null>(null);
   const [newCode, setNewCode] = useState("");
   const [newCredits, setNewCredits] = useState("40");
+  const [newRewardType, setNewRewardType] = useState<"credits" | "pro_days">("credits");
+  const [newDays, setNewDays] = useState("");
   const [newMaxUses, setNewMaxUses] = useState("1");
   const [newExpiry, setNewExpiry] = useState("");
   const [createBusy, setCreateBusy] = useState(false);
@@ -156,10 +166,16 @@ export default function RedeemSection() {
       const { status, body } = await postJson("/api/redeem/claim", { code: normalized });
       if (status >= 200 && status < 300 && body.ok === true) {
         const credits = typeof body.credits === "number" ? body.credits : null;
+        const rewardType = body.rewardType === "pro_days" ? "pro_days" : "credits";
+        const days = typeof body.days === "number" ? body.days : null;
+        const tierLabel = typeof body.tier === "string" && body.tier ? body.tier : "Pro";
+        const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : null;
         setClaimOk(
           body.kind === "referral"
             ? `Code redeemed — ${credits ?? 20} bonus credits were added to your account, and your friend earned 40 bonus credits too. Welcome to FileFlow!`
-            : `Code redeemed — ${credits ?? ""} bonus credits were added to your account. They never expire.`
+            : rewardType === "pro_days"
+              ? `Code redeemed — ${tierLabel} is now active for ${days ?? "?"} days${expiresAt ? ` (until ${new Date(expiresAt).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })})` : ""}. Your previous membership returns automatically when it ends.`
+              : `Code redeemed — ${credits ?? ""} bonus credits were added to your account. They never expire.`
         );
         setCode("");
       } else {
@@ -179,9 +195,15 @@ export default function RedeemSection() {
     setCreateMsg(null);
     setCreateErr(null);
 
-    const credits = parseCreditsInput(newCredits);
-    if (credits === null) {
+    const isProDays = newRewardType === "pro_days";
+    const credits = isProDays ? null : parseCreditsInput(newCredits);
+    if (!isProDays && credits === null) {
       setCreateErr(REDEEM_MESSAGES.invalid_credits);
+      return;
+    }
+    const days = isProDays ? parseDaysInput(newDays) : null;
+    if (isProDays && days === null) {
+      setCreateErr(REDEEM_MESSAGES.invalid_days);
       return;
     }
     const maxUses = parseMaxUsesInput(newMaxUses);
@@ -208,7 +230,9 @@ export default function RedeemSection() {
     try {
       const { status, body } = await postJson("/api/redeem/codes", {
         code: normalized || undefined,
-        credits,
+        rewardType: newRewardType,
+        credits: credits ?? undefined,
+        days: days ?? undefined,
         maxUses,
         expiresAt,
       });
@@ -216,7 +240,7 @@ export default function RedeemSection() {
         const created = body.code as RedeemCodeInfo | undefined;
         setCreateMsg(
           created
-            ? `Code ${created.code} created — ${created.credits} credits, up to ${created.maxUses} use${created.maxUses === 1 ? "" : "s"}.`
+            ? `Code ${created.code} created — ${rewardDescription(created)}, up to ${created.maxUses} use${created.maxUses === 1 ? "" : "s"}.`
             : "Code created."
         );
         setNewCode("");
@@ -312,8 +336,8 @@ export default function RedeemSection() {
         </div>
         <p style={{ fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, marginTop: 10 }}>
           Friend invitation codes add <strong style={{ fontWeight: 700 }}>20 bonus credits</strong> to
-          your account (your friend still earns their 40). Reward codes add the credits set when the
-          code was created. Bonus credits never expire.
+          your account (your friend still earns their 40). Reward codes add what they were created
+          with — bonus credits (which never expire) or days of Pro.
         </p>
         {claimOk && (
           <p role="status" style={okStyle}>
@@ -364,7 +388,7 @@ export default function RedeemSection() {
             </span>
           </div>
           <p style={{ ...sectionText, marginTop: 10 }}>
-            Create codes that award bonus credits when redeemed above. Leave the code field blank to
+            Create codes that award bonus credits or days of Pro when redeemed above. Leave the code field blank to
             auto-generate a secure one.
           </p>
 
@@ -404,20 +428,53 @@ export default function RedeemSection() {
               }}
             >
               <div>
-                <label htmlFor="redeem-new-credits" style={fieldLabel}>
-                  Credits awarded
+                <label htmlFor="redeem-new-reward-type" style={fieldLabel}>
+                  Reward type
                 </label>
-                <input
-                  id="redeem-new-credits"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={100000}
-                  value={newCredits}
-                  onChange={(e) => setNewCredits(e.target.value)}
+                <select
+                  id="redeem-new-reward-type"
+                  value={newRewardType}
+                  onChange={(e) => setNewRewardType(e.target.value as "credits" | "pro_days")}
                   style={authInputStyle}
-                />
+                >
+                  <option value="credits">Bonus credits</option>
+                  <option value="pro_days">Days of Pro</option>
+                </select>
               </div>
+              {newRewardType === "pro_days" ? (
+                <div>
+                  <label htmlFor="redeem-new-days" style={fieldLabel}>
+                    Pro days awarded
+                  </label>
+                  <input
+                    id="redeem-new-days"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={365}
+                    placeholder="e.g. 2"
+                    value={newDays}
+                    onChange={(e) => setNewDays(e.target.value)}
+                    style={authInputStyle}
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label htmlFor="redeem-new-credits" style={fieldLabel}>
+                    Credits awarded
+                  </label>
+                  <input
+                    id="redeem-new-credits"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={100000}
+                    value={newCredits}
+                    onChange={(e) => setNewCredits(e.target.value)}
+                    style={authInputStyle}
+                  />
+                </div>
+              )}
               <div>
                 <label htmlFor="redeem-new-uses" style={fieldLabel}>
                   Maximum uses
@@ -529,7 +586,7 @@ export default function RedeemSection() {
                     >
                       {c.code}
                     </code>
-                    <span style={{ fontSize: 12.5, fontWeight: 650, color: "var(--ink-2)" }}>{c.credits} credits</span>
+                    <span style={{ fontSize: 12.5, fontWeight: 650, color: "var(--ink-2)" }}>{rewardDescription(c)}</span>
                     <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
                       {c.usesCount}/{c.maxUses} used · {c.remainingUses} left
                     </span>

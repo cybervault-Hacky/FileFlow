@@ -34,6 +34,7 @@ const RPC_ERROR_STATUS: Record<string, number> = {
   self_referral: 400,
   cannot_redeem_own_code: 403,
   already_redeemed: 409,
+  paid_subscription_active: 409,
 };
 
 function failFromRpc(error: { message?: string } | null) {
@@ -97,11 +98,21 @@ export async function POST(req: Request) {
       p_code: code,
     });
     if (error) return failFromRpc(error);
-    const result = data as { credits?: number } | null;
+    const result = data as {
+      credits?: number;
+      reward_type?: string;
+      days?: number;
+      tier?: string;
+      expires_at?: string | null;
+    } | null;
     return NextResponse.json({
       ok: true,
       kind: "developer_code",
       credits: result?.credits ?? null,
+      rewardType: result?.reward_type ?? "credits",
+      days: result?.days ?? null,
+      tier: result?.tier ?? null,
+      expiresAt: result?.expires_at ?? null,
     });
   }
 

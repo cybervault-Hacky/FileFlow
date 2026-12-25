@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { resolveIdentityTier } from "@/lib/membership/resolve";
-import { REDEEM_MESSAGES } from "./validate";
+import { REDEEM_MESSAGES, type RedeemRewardType } from "./validate";
 
 export function redeemError(code: string, status: number) {
   return NextResponse.json(
@@ -26,6 +26,8 @@ export type RedeemCodeRow = {
   id: string;
   code: string;
   credits: number;
+  reward_type?: string | null;
+  reward_days?: number | null;
   max_uses: number;
   uses_count: number;
   expires_at: string | null;
@@ -45,10 +47,14 @@ export function mapRedeemCodeRow(row: RedeemCodeRow) {
       : row.uses_count >= row.max_uses
         ? "exhausted"
         : "active";
+  const rewardType: RedeemRewardType =
+    row.reward_type === "pro_days" ? "pro_days" : "credits";
   return {
     id: row.id,
     code: row.code,
     credits: row.credits,
+    rewardType,
+    days: rewardType === "pro_days" ? (row.reward_days ?? null) : null,
     maxUses: row.max_uses,
     usesCount: row.uses_count,
     remainingUses: Math.max(0, row.max_uses - row.uses_count),

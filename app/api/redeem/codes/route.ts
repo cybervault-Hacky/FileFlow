@@ -6,6 +6,8 @@ import {
   generateCode,
   parseCreditsInput,
   parseMaxUsesInput,
+  parseDaysInput,
+  parseRewardTypeInput,
 } from "@/lib/redeem/validate";
 
 export const runtime = "nodejs";
@@ -30,7 +32,9 @@ export async function GET() {
 
 /**
  * POST /api/redeem/codes — create a redeem code (Developer only).
- * Body: { code?, credits, maxUses?, expiresAt? }. Omit `code` to
+ * Body: { code?, rewardType?: "credits" | "pro_days", credits?,
+ * days?, maxUses?, expiresAt? } — credits for a credit code, days
+ * (1..365) for a Pro-days code. Omit `code` to
  * auto-generate a secure unique one. Custom codes are validated
  * against both the redeem_codes table and existing friend referral
  * codes so the two namespaces can never collide at claim time.
@@ -47,8 +51,19 @@ export async function POST(req: Request) {
     return redeemError("invalid_code", 400);
   }
 
-  const credits = parseCreditsInput(body.credits);
-  if (credits === null) return redeemError("invalid_credits", 400);
+  const rewardType = parseRewardTypeInput(body.rewardType);
+  if (rewardType === null) return redeemError("invalid_reward_type", 400);
+
+  let credits = 0;
+  let days: number | null = null;
+  if (rewardType === "pro_days") {
+    days = parseDaysInput(body.days);
+    if (days === null) return redeemError("invalid_days", 400);
+  } else {
+    const parsedCredits = parseCreditsInput(body.credits);
+    if (parsedCredits === null) return redeemError("invalid_credits", 400);
+    credits = parsedCredits;
+  }
 
   const maxUses =
     body.maxUses === undefined || body.maxUses === null || body.maxUses === ""
@@ -98,6 +113,8 @@ export async function POST(req: Request) {
     .insert({
       code,
       credits,
+      reward_type: rewardType,
+      reward_days: days,
       max_uses: maxUses,
       expires_at: expiresAt,
       created_by: userId,
