@@ -43,11 +43,12 @@ export async function POST(request: Request) {
   if (shareId) {
     const { data: share } = await admin
       .from("file_shares")
-      .select("id, sender_id, recipient_id, status")
+      .select("id, sender_id, recipient_id, status, expires_at")
       .eq("id", shareId)
       .maybeSingle();
-    const s = share as { sender_id: string; recipient_id: string; status: string } | null;
-    if (!s || s.sender_id !== user.id || s.recipient_id !== recipientId || s.status !== "active") {
+    const s = share as { sender_id: string; recipient_id: string; status: string; expires_at: string | null } | null;
+    const expired = s?.expires_at ? new Date(s.expires_at).getTime() <= Date.now() : false;
+    if (!s || s.sender_id !== user.id || s.recipient_id !== recipientId || s.status !== "active" || expired) {
       return NextResponse.json({ code: "invalid_share" }, { status: 403 });
     }
   }

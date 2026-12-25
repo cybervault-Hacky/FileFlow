@@ -34,10 +34,13 @@ export async function POST(
     return NextResponse.json({ code: "not_found" }, { status: 404 });
   }
   if (s.status !== "revoked") {
-    await admin
+    const { error: revokeError } = await admin
       .from("file_shares")
       .update({ status: "revoked", revoked_at: new Date().toISOString() })
       .eq("id", id);
+    if (revokeError) {
+      return NextResponse.json({ code: "revoke_failed" }, { status: 500 });
+    }
     await admin.storage.from("shared-files").remove([s.storage_path]).catch(() => undefined);
     await notifyUser(admin, {
       userId: s.recipient_id,

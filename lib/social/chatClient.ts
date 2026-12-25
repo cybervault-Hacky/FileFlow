@@ -7,7 +7,12 @@ export interface ChatAttachment {
   filename: string;
   mime_type: string;
   size_bytes: number;
+  /** Effective status: active | revoked | expired | limit_reached. */
   status: string;
+  expires_at?: string | null;
+  download_count?: number | null;
+  max_downloads?: number | null;
+  password_protected?: boolean;
 }
 
 export interface ChatMessage {
@@ -70,14 +75,33 @@ export interface ShareSummary {
   sizeBytes: number;
   status: string;
   createdAt: string;
+  expiresAt: string | null;
+  downloadCount: number;
+  maxDownloads: number | null;
+  lastDownloadedAt: string | null;
+  passwordProtected: boolean;
   other: SocialProfile | null;
 }
 
-export async function uploadShare(file: File, recipientId: string): Promise<{ share: { id: string } } | null> {
+export interface ShareUploadOptions {
+  expiresInHours?: number;
+  /** Blank/null = unlimited downloads. */
+  maxDownloads?: number | null;
+  password?: string;
+}
+
+export async function uploadShare(
+  file: File,
+  recipientId: string,
+  options: ShareUploadOptions = {}
+): Promise<{ share: { id: string } } | null> {
   try {
     const form = new FormData();
     form.set("file", file);
     form.set("recipientId", recipientId);
+    if (options.expiresInHours) form.set("expiresInHours", String(options.expiresInHours));
+    if (options.maxDownloads) form.set("maxDownloads", String(options.maxDownloads));
+    if (options.password) form.set("password", options.password);
     const res = await fetch("/api/shares/upload", { method: "POST", body: form, credentials: "same-origin" });
     const data = (await res.json().catch(() => null)) as { share: { id: string } } | null;
     return res.ok ? data : null;
@@ -89,6 +113,53 @@ export async function uploadShare(file: File, recipientId: string): Promise<{ sh
 export async function fetchShareDownloadUrl(shareId: string): Promise<string | null> {
   const data = await req<{ url: string }>(`/api/shares/${shareId}/download`);
   return data?.url ?? null;
+}
+
+export type ShareDownloadResult =
+  | { ok: true; url: string }
+  | { ok: false; code: string; message: string };
+
+/**
+ * Password-aware download request. The server enforces expiry and the
+ * recipient download limit atomically; error codes map to honest UI
+ * copy (password_required / invalid_password / expired / revoked /
+ * download_limit_reached / not_found).
+ */
+export async function requestShareDownload(
+  shareId: string,
+  password?: string
+): Promise<ShareDownloadResult> {
+  try {
+    const res = await fetch(`/api/shares/${shareId}/download`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(password ? { password } : {}),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { url?: string; code?: string; message?: string }
+      | null;
+    if (res.ok && data?.url) return { ok: true, url: data.url };
+    const code = data?.code ?? "download_failed";
+    const messages: Record<string, string> = {
+      password_required: "This share is password-protected — enter the password the sender gave you.",
+      invalid_password: "That password doesn’t match this share.",
+      password_locked: "Too many incorrect password attempts — this share’s password is temporarily locked. Try again in a few minutes.",
+      not_ready: "This share isn’t ready to download yet.",
+      expired: "This share has expired.",
+      revoked: "This share was revoked by the sender.",
+      download_limit_reached: "This share’s download limit has been reached.",
+      not_found: "That share wasn’t found.",
+      unauthorized: "Sign in again to download this share.",
+    };
+    return {
+      ok: false,
+      code,
+      message: data?.message ?? messages[code] ?? "Download failed — please retry.",
+    };
+  } catch {
+    return { ok: false, code: "network_error", message: "Download failed — check your connection and retry." };
+  }
 }
 
 export async function revokeShare(shareId: string): Promise<boolean> {

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { History, ShieldCheck, Zap } from "lucide-react";
+import { AlertCircle, CheckCircle2, History, ShieldCheck, Zap } from "lucide-react";
 import Logo from "@/components/layout/Logo";
 import { useReducedMotionSafe } from "@/components/animations/useReducedMotionSafe";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
@@ -36,15 +36,20 @@ export function ErrorAlert({ message }: { message: string | null }) {
     <p
       role="alert"
       style={{
+        display: "flex",
+        gap: 9,
+        alignItems: "flex-start",
         background: "#fdeceb",
         color: "#b3261e",
         borderRadius: 13,
         padding: "12px 15px",
         fontSize: 13.5,
         lineHeight: 1.55,
+        margin: 0,
       }}
     >
-      {message}
+      <AlertCircle size={17} style={{ flex: "none", marginTop: 1 }} aria-hidden />
+      <span>{message}</span>
     </p>
   );
 }
@@ -54,6 +59,9 @@ export function SuccessAlert({ children }: { children: ReactNode }) {
     <div
       role="status"
       style={{
+        display: "flex",
+        gap: 9,
+        alignItems: "flex-start",
         background: "#e6f6ef",
         color: "#0b6e4c",
         borderRadius: 13,
@@ -62,7 +70,8 @@ export function SuccessAlert({ children }: { children: ReactNode }) {
         lineHeight: 1.6,
       }}
     >
-      {children}
+      <CheckCircle2 size={18} style={{ flex: "none", marginTop: 2 }} aria-hidden />
+      <span>{children}</span>
     </div>
   );
 }

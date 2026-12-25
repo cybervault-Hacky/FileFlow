@@ -21,6 +21,15 @@ import Magnetic from "../animations/Magnetic";
 import { Segmented, Field } from "./controls";
 import ImageWorkspace from "./ImageWorkspace";
 import PdfWorkspace from "./PdfWorkspace";
+import BulkWorkspace from "./BulkWorkspace";
+import EditorWorkspace from "./EditorWorkspace";
+import InspectorWorkspace from "./InspectorWorkspace";
+import ZipWorkspace from "./ZipWorkspace";
+import PdfEditorWorkspace from "./PdfEditorWorkspace";
+import WatermarkWorkspace from "./WatermarkWorkspace";
+import VideoWorkspace from "./VideoWorkspace";
+import OcrWorkspace from "./OcrWorkspace";
+import WorkflowWorkspace from "./WorkflowWorkspace";
 
 type Phase = "idle" | "processing" | "preview";
 
@@ -430,5 +439,14 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
   const tool = toolBySlug(slug);
   if (IMAGE_SLUGS.has(tool.slug)) return <ImageWorkspace tool={tool} />;
   if (PDF_SLUGS.has(tool.slug)) return <PdfWorkspace tool={tool} />;
+  if (tool.slug === "bulk-processor") return <BulkWorkspace tool={tool} />;
+  if (tool.slug === "image-editor") return <EditorWorkspace tool={tool} />;
+  if (tool.slug === "file-inspector") return <InspectorWorkspace tool={tool} />;
+  if (tool.slug === "zip-creator" || tool.slug === "zip-extractor") return <ZipWorkspace tool={tool} />;
+  if (tool.slug === "pdf-editor") return <PdfEditorWorkspace tool={tool} />;
+  if (tool.slug === "image-watermark") return <WatermarkWorkspace tool={tool} />;
+  if (tool.slug === "video-watermark") return <VideoWorkspace tool={tool} />;
+  if (tool.slug === "pdf-ocr") return <OcrWorkspace tool={tool} />;
+  if (tool.slug === "workflow-builder") return <WorkflowWorkspace tool={tool} />;
   return <LegacyWorkspace slug={slug} />;
 }

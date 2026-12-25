@@ -287,7 +287,8 @@ html.ff-android .dash-noandroid { display: none !important; }
 
 .auth-input {
   width: 100%; border: 1px solid var(--line-2); border-radius: 13px;
-  padding: 13px 15px; font-size: 15px; background: var(--surface);
+  padding: 13px 15px; min-height: 50px; font-size: 15px; background: var(--surface);
+  box-shadow: 0 1px 2px rgba(17,19,24,.04);
   color: var(--ink); outline: none;
   transition: border-color .2s, box-shadow .2s, background .2s;
 }
@@ -335,12 +336,41 @@ html.ff-android .dash-noandroid { display: none !important; }
   .auth-brand { display: none; }
   .auth-mobile-logo { display: inline-flex; }
   .auth-formwrap { align-items: flex-start; padding-top: 34px; }
+  .auth-input { font-size: 16px; } /* 16px stops iOS Safari focus auto-zoom */
 }
 @media (max-width: 420px) {
   .auth-formwrap { padding-left: 18px; padding-right: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .auth-blob-a, .auth-blob-b { animation: none; }
+}
+
+/* auth polish pass: brand-panel depth, staggered feature entrance,
+   visible keyboard focus on every auth link/button, disabled fields. */
+.auth-brand {
+  background:
+    radial-gradient(120% 60% at 85% -10%, rgba(36,91,255,.10), rgba(36,91,255,0) 55%),
+    linear-gradient(180deg, #fdfcf9 0%, var(--bg-soft) 100%);
+}
+.auth-formwrap::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(60% 45% at 88% 0%, rgba(36,91,255,.07), rgba(36,91,255,0) 70%);
+}
+@keyframes auth-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+.auth-feature { animation: auth-rise .7s cubic-bezier(.22,1,.36,1) both; }
+.auth-feature:nth-child(1) { animation-delay: .18s; }
+.auth-feature:nth-child(2) { animation-delay: .32s; }
+.auth-feature:nth-child(3) { animation-delay: .46s; }
+.auth-layout a:focus-visible,
+.auth-layout button:focus-visible {
+  outline: 2px solid var(--blue); outline-offset: 3px;
+}
+.auth-input:disabled { opacity: .6; background: var(--bg-soft); cursor: not-allowed; }
+.auth-google { box-shadow: 0 1px 2px rgba(17,19,24,.05); }
+.auth-link { text-decoration: none; }
+.auth-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  .auth-feature { animation: none; }
 }
 
 /* ---------- Membership identity (animated tier rings & badges) ----------
@@ -458,4 +488,25 @@ html.ff-android .dash-noandroid { display: none !important; }
   .mem-badge::after,
   .mem-sparkle,
   .mem-badge-spark { animation: none; }
+}
+
+/* ===== Analytics charts (Developer Control Center) =====
+   Shimmer placeholders for loading states + a visible keyboard focus
+   ring for chart scrubbing surfaces. Both neutralised below for
+   reduced-motion users (no shimmer animation, focus ring remains). */
+.cc-skeleton {
+  border-radius: 12px;
+  background: linear-gradient(100deg, var(--bg-soft) 40%, var(--line) 50%, var(--bg-soft) 60%);
+  background-size: 200% 100%;
+  animation: cc-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes cc-shimmer { from { background-position: 120% 0; } to { background-position: -80% 0; } }
+.cc-chart-focus:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px rgba(36,91,255,.14);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cc-skeleton { animation: none; }
 }

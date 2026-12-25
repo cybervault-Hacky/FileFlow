@@ -2,11 +2,11 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Download, Loader2, MessageCircle, RefreshCw, UserPlus, X } from "lucide-react";
+import { Download, Loader2, Lock, MessageCircle, RefreshCw, UserPlus, X } from "lucide-react";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import { initialsFor } from "@/lib/supabase/profile";
 import {
-  fetchConversations, fetchShareDownloadUrl, fetchShares, formatBytes, type ShareSummary,
+  fetchConversations, fetchShares, formatBytes, requestShareDownload, type ShareSummary,
 } from "@/lib/social/chatClient";
 import { revokeShare } from "@/lib/social/chatClient";
 
@@ -20,29 +20,83 @@ function DateLabel(iso: string): string {
 
 function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boolean; onRevoked: () => void }) {
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const [shareError, setShareError] = useState<string | null>(null);
   const other = share.other;
   const name = other?.displayName?.trim() || other?.username || "Friend";
+  const active = share.status === "active";
+  // Sender may still preview/download at the recipient limit (server
+  // allows it, consumes nothing); recipients may not.
+  const canDownload = active || (mine && share.status === "limit_reached");
+  const needsPassword = Boolean(share.passwordProtected && !mine);
+  const statusLabel =
+    share.status === "active"
+      ? "Active"
+      : share.status === "expired"
+        ? "Expired"
+        : share.status === "limit_reached"
+          ? "Download limit reached"
+          : share.status === "uploading"
+            ? "Uploading…"
+            : "Revoked";
+  const controlsLabel = [
+    share.expiresAt ? `expires ${DateLabel(share.expiresAt)}` : null,
+    share.maxDownloads != null ? `${share.downloadCount}/${share.maxDownloads} downloads` : null,
+    share.passwordProtected ? "password-protected" : null,
+  ].filter(Boolean).join(" · ");
+
   const open = async () => {
+    if (needsPassword && !password) {
+      setShareError("Enter the password the sender gave you for this share.");
+      return;
+    }
     setBusy(true);
-    const url = await fetchShareDownloadUrl(share.id);
+    setShareError(null);
+    const result = await requestShareDownload(share.id, needsPassword ? password : undefined);
     setBusy(false);
-    if (url) window.open(url, "_blank", "noopener");
+    if (result.ok) {
+      setPassword("");
+      window.open(result.url, "_blank", "noopener");
+    } else {
+      setShareError(result.message);
+    }
   };
+
   return (
-    <li style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", flexWrap: "wrap" }}>
+    <li style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 0", flexWrap: "wrap" }}>
       <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={36} fontSize={12} avatarId={other?.avatarId} />
       <span style={{ flex: 1, minWidth: 180 }}>
-        <span style={{ display: "block", fontSize: 14, fontWeight: 650 }}>{share.filename}</span>
-        <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
-          {mine ? `Sent to ${name}` : `From ${name}`} · {formatBytes(share.sizeBytes)} · {DateLabel(share.createdAt)} · {share.status === "active" ? "Active" : "Revoked"}
+        <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 650 }}>
+          {share.filename}
+          {share.passwordProtected && active && <Lock size={12} style={{ color: "var(--muted)" }} aria-label="Password-protected" />}
         </span>
+        <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
+          {mine ? `Sent to ${name}` : `From ${name}`} · {formatBytes(share.sizeBytes)} · {DateLabel(share.createdAt)} · {statusLabel}
+          {canDownload && controlsLabel ? ` · ${controlsLabel}` : ""}
+        </span>
+        {active && needsPassword && (
+          <span style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Share password"
+              aria-label={`Password for ${share.filename}`}
+              autoComplete="off"
+              style={{ padding: "7px 11px", borderRadius: 999, border: "1px solid var(--line-2)", background: "var(--surface)", fontSize: 12.5, color: "var(--ink)", minWidth: 160 }}
+            />
+          </span>
+        )}
+        {shareError && (
+          <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12, color: "#b3261e" }}>{shareError}</span>
+        )}
       </span>
-      {share.status === "active" && (
+      {canDownload && (
         <button onClick={() => void open()} disabled={busy} style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 13px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 600, color: "var(--ink-2)", cursor: "pointer" }}>
           {busy ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={14} />} Download
         </button>
       )}
-      {mine && share.status === "active" && (
+      {mine && canDownload && (
         <button onClick={async () => { if (window.confirm("Revoke this share? The stored copy will be deleted and downloads will stop.")) { await revokeShare(share.id); onRevoked(); } }}
           style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 13px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 600, color: "#b42318", cursor: "pointer" }}>
           <X size={14} /> Revoke

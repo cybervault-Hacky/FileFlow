@@ -13,12 +13,14 @@ export function PasswordInput({
   onChange,
   autoComplete = "current-password",
   placeholder,
+  disabled,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
   autoComplete?: "current-password" | "new-password";
   placeholder?: string;
+  disabled?: boolean;
 }) {
   const [show, setShow] = useState(false);
   return (
@@ -30,6 +32,7 @@ export function PasswordInput({
         placeholder={placeholder}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        disabled={disabled}
         className="auth-input auth-input-pw"
       />
       <button

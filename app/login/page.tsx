@@ -65,13 +65,14 @@ function LoginForm() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            disabled={busy}
             className="auth-input"
           />
         </div>
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
             <FieldLabel htmlFor="login-password">Password</FieldLabel>
-            <Link href="/forgot-password" style={{ fontSize: 13, fontWeight: 600, color: "var(--blue)" }}>
+            <Link href="/forgot-password" className="auth-link" style={{ fontSize: 13, fontWeight: 600, color: "var(--blue)" }}>
               Forgot password?
             </Link>
           </div>
@@ -81,12 +82,14 @@ function LoginForm() {
             placeholder="Your password"
             value={password}
             onChange={setPassword}
+            disabled={busy}
           />
         </div>
         <ErrorAlert message={error} />
         <button
           type="submit"
           disabled={busy}
+          aria-busy={busy}
           className="btn btn-blue"
           style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.75 : 1 }}
         >
@@ -96,7 +99,7 @@ function LoginForm() {
       </form>
       <p style={{ textAlign: "center", fontSize: 14, color: "var(--muted)" }}>
         Don’t have an account?{" "}
-        <Link href={signupHref} style={{ fontWeight: 650, color: "var(--blue)" }}>
+        <Link href={signupHref} className="auth-link" style={{ fontWeight: 650, color: "var(--blue)" }}>
           Sign up
         </Link>
       </p>

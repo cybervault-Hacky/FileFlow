@@ -3,9 +3,15 @@ import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Archive,
   ArrowUpRight,
   Bell,
+  Crop,
+  Eraser,
+  FileArchive,
   FileImage,
+  FilePen,
+  FileSearch,
   FileText,
   FolderSync,
   Layers,
@@ -13,9 +19,12 @@ import {
   RefreshCw,
   Scaling,
   Scissors,
+  ScanText,
   Search,
   Trash2,
   Upload,
+  Video,
+  Workflow,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
@@ -43,9 +52,19 @@ const ICONS: Record<ToolSlug, typeof RefreshCw> = {
   "pdf-merger": Layers,
   "pdf-splitter": Scissors,
   "file-converter": FolderSync,
+  "bulk-processor": Layers,
+  "image-editor": Crop,
+  "file-inspector": FileSearch,
+  "zip-creator": Archive,
+  "zip-extractor": FileArchive,
+  "pdf-editor": FilePen,
+  "image-watermark": Eraser,
+  "video-watermark": Video,
+  "pdf-ocr": ScanText,
+  "workflow-builder": Workflow,
 };
 
-const FILTERS = ["All tools", "Image tools", "PDF tools"] as const;
+const FILTERS = ["All tools", "Image tools", "PDF tools", "Archive tools", "Video tools", "Automation tools"] as const;
 type Filter = (typeof FILTERS)[number];
 
 const container = {

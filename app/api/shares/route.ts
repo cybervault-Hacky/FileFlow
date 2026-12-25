@@ -2,18 +2,32 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { publicProfiles } from "@/lib/social/friends";
+import { effectiveShareStatus } from "@/lib/social/share-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function shape(row: Record<string, unknown>, other: unknown) {
+  const status = effectiveShareStatus({
+    status: String(row.status ?? "active"),
+    expires_at: (row.expires_at as string | null) ?? null,
+    download_count: (row.download_count as number | null) ?? null,
+    max_downloads: (row.max_downloads as number | null) ?? null,
+  });
   return {
     id: row.id,
     filename: row.filename,
     mimeType: row.mime_type,
     sizeBytes: Number(row.size_bytes ?? 0),
-    status: row.status,
+    // Effective status folds in expiry + download-limit state; the raw
+    // DB status is preserved server-side for the download gate.
+    status,
     createdAt: row.created_at,
+    expiresAt: row.expires_at ?? null,
+    downloadCount: Number(row.download_count ?? 0),
+    maxDownloads: row.max_downloads ?? null,
+    lastDownloadedAt: row.last_downloaded_at ?? null,
+    passwordProtected: Boolean(row.password_hash),
     other,
   };
 }
