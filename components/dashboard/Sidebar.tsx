@@ -25,6 +25,7 @@ import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 import { useMembership } from "@/components/membership/useMembership";
 import { fetchSocialCounts, type SocialCounts } from "@/lib/social/client";
+import NotificationsBell from "@/components/dashboard/NotificationsBell";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
@@ -184,6 +185,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
             </span>
           </span>
         </Link>
+        {user && <NotificationsBell />}
         {user && (
           <button
             onClick={handleSignOut}
