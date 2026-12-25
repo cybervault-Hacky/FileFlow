@@ -26,7 +26,7 @@ export default function Hero() {
 
   return (
     <section
-      className="hero-sec"
+      className="hero-sec hero-original"
       ref={ref}
       style={{ position: "relative", overflow: "hidden", paddingTop: 148, paddingBottom: 90 }}
     >

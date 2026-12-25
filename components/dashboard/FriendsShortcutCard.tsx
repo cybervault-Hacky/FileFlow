@@ -42,7 +42,7 @@ export default function FriendsShortcutCard() {
   };
 
   return (
-    <section aria-label="Friends and chat" style={{ marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: "clamp(20px,3vw,26px)" }}>
+    <section aria-label="Friends and chat" style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: "clamp(20px,3vw,26px)" }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
         <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>Your people</h2>
         <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Friends, requests and private chats</span>
