@@ -17,6 +17,8 @@ export interface UsageStatusInfo {
   /** Server-computed animated-identity tier (see lib/membership/tiers). */
   identityTier?: IdentityTier;
   entitlementStatus?: string | null;
+  /** Credit balances for Free users (server-authoritative; absent for paid/offline). */
+  credits?: { dailyGranted: number; dailyRemaining: number; bonusBalance: number; nextResetAt: string };
   paymentsMode: "disabled" | "test" | "live";
   resetAt: string;
 }

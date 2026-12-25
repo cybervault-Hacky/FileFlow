@@ -23,8 +23,7 @@ import { compressImage, QUALITY_PRESETS } from "@/lib/image/image-compressor";
 import { resizeImage, RESIZE_PRESETS } from "@/lib/image/image-resizer";
 import { sizeChangePercent } from "@/lib/image/image-processor";
 import { useRecordHistory } from "@/components/auth/useRecordHistory";
-import { useUsageGate, useRecordUsage } from "@/components/usage/useUsageGate";
-import { USAGE_LIMIT_MESSAGE } from "@/lib/usage/client";
+import { useCreditGate } from "@/components/credits/useCreditGate";
 
 type Status = "empty" | "validating" | "ready" | "processing" | "success" | "error";
 
@@ -55,8 +54,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const [resizeFormatSel, setResizeFormatSel] = useState<string>("Original");
 
   const recordHistory = useRecordHistory();
-  const ensureUsage = useUsageGate();
-  const recordUsageOnce = useRecordUsage();
+  const creditGate = useCreditGate();
   const runToken = useRef(0);
   const resultRef = useRef<ProcessedImage | null>(null);
   const sourceRef = useRef<ImageInfo | null>(null);
@@ -174,8 +172,17 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
   const run = async () => {
     if (!source || processing) return;
     if (tool.slug === "image-resizer" && resDimError) return;
-    if (!(await ensureUsage())) {
-      setError(USAGE_LIMIT_MESSAGE);
+    const creditSession = await creditGate.ask({
+      toolType: tool.slug,
+      fileCount: 1,
+      totalBytes: source.size,
+      imageWidth: source.width,
+      imageHeight: source.height,
+      outputCount: 1,
+    });
+    if (creditSession === null) return;
+    if ("error" in creditSession) {
+      setError(creditSession.error);
       setStatus("error");
       return;
     }
@@ -199,12 +206,12 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
                 height: resTarget.height,
                 format: resolvedResizeFormat(),
               });
-      if (token !== runToken.current) return;
+      if (token !== runToken.current) { void creditSession.refund(); return; }
       const processed: ProcessedImage = { ...out, url: URL.createObjectURL(out.blob) };
       resultRef.current = processed;
       setResult(processed);
       setStatus("success");
-      recordUsageOnce(tool.slug);
+      void creditSession.settle();
       // Metadata-only history for signed-in users; never blocks the result.
       recordHistory({
         tool_type: tool.slug,
@@ -216,6 +223,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
         file_size_after: processed.size,
       });
     } catch (err) {
+      void creditSession.refund();
       if (token !== runToken.current) return;
       setError(
         err instanceof Error ? err.message : "Processing failed. Please try again."
@@ -265,6 +273,7 @@ export default function ImageWorkspace({ tool }: { tool: Tool }) {
 
   return (
     <main style={{ padding: "clamp(22px,3.5vw,44px)", maxWidth: 1240, marginInline: "auto" }}>
+      {creditGate.modal}
       <motion.nav
         aria-label="Breadcrumb"
         initial={{ opacity: 0, y: 12 }}

@@ -16,6 +16,14 @@ function SignupForm() {
   const router = useRouter();
   const search = useSearchParams();
   const next = postLoginPath(search.get("next"));
+  const refCode = search.get("ref")?.trim() || search.get("referral")?.trim() || "";
+
+  /* Remember the referral code for server attribution after signup (and
+     for Google OAuth, where it cannot ride along in user metadata). */
+  useEffect(() => {
+    if (!refCode) return;
+    try { window.localStorage.setItem("ff:referral_code", refCode.toUpperCase()); } catch { /* private mode */ }
+  }, [refCode]);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -40,7 +48,7 @@ function SignupForm() {
     if (password !== confirm)
       return setError("Those passwords don’t match.");
     setBusy(true);
-    const { error, needsConfirmation } = await signUp(email.trim(), password, name.trim(), next);
+    const { error, needsConfirmation } = await signUp(email.trim(), password, name.trim(), next, refCode || null);
     setBusy(false);
     if (error) return setError(friendlyAuthError(error));
     if (needsConfirmation) {

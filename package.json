@@ -11,7 +11,10 @@
     "test:pdf": "tsc lib/pdf/page-ranges.ts lib/pdf/pdf-validation.ts lib/pdf/pdf-merger.ts lib/pdf/pdf-splitter.ts lib/pdf/pdf-download.ts lib/pdf/types.ts --outDir .test-build-pdf --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-pdf-engine.cjs",
     "test:supabase": "tsc lib/supabase/history.ts lib/supabase/auth-errors.ts lib/supabase/routes.ts lib/supabase/profile.ts lib/supabase/types.ts lib/tools.ts --outDir .test-build-supabase --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-supabase.cjs",
     "test:payments": "tsc lib/payments/plans.ts lib/payments/types.ts lib/payments/config.ts lib/payments/razorpay.ts lib/payments/processor.ts --rootDir lib --outDir .test-build-payments --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-payments.cjs",
-    "test:membership": "tsc lib/membership/tiers.ts --rootDir lib --outDir .test-build-membership --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-membership.cjs"
+    "test:membership": "tsc lib/membership/tiers.ts lib/membership/avatars.ts --rootDir lib --outDir .test-build-membership --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-membership.cjs",
+    "test:credits": "tsc lib/credits/pricing.ts --outDir .test-build-credits --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-credits.cjs",
+    "test:social": "node scripts/test-social.cjs",
+    "test:developer": "node scripts/test-developer.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

@@ -28,8 +28,7 @@ import { extractPages, extractSeparatePdfs } from "@/lib/pdf/pdf-splitter";
 import { parsePageRanges } from "@/lib/pdf/page-ranges";
 import { downloadPdfBlob } from "@/lib/pdf/pdf-download";
 import { useRecordHistory } from "@/components/auth/useRecordHistory";
-import { useUsageGate, useRecordUsage } from "@/components/usage/useUsageGate";
-import { USAGE_LIMIT_MESSAGE } from "@/lib/usage/client";
+import { useCreditGate } from "@/components/credits/useCreditGate";
 
 type Status = "empty" | "validating" | "ready" | "processing" | "success" | "error";
 
@@ -55,6 +54,7 @@ function Shell({
   actionDisabled,
   onAction,
   footnote,
+  overlay,
 }: {
   tool: Tool;
   status: Status;
@@ -66,10 +66,12 @@ function Shell({
   actionDisabled: boolean;
   onAction: () => void;
   footnote: string;
+  overlay?: React.ReactNode;
 }) {
   const processing = status === "processing";
   return (
     <main style={{ padding: "clamp(22px,3.5vw,44px)", maxWidth: 1240, marginInline: "auto" }}>
+      {overlay}
       <motion.nav
         aria-label="Breadcrumb"
         initial={{ opacity: 0, y: 12 }}
@@ -215,8 +217,7 @@ const ACCEPT_PDF = "application/pdf,.pdf";
 
 function Merger({ tool }: { tool: Tool }) {
   const recordHistory = useRecordHistory();
-  const ensureUsage = useUsageGate();
-  const recordUsageOnce = useRecordUsage();
+  const creditGate = useCreditGate();
   const [status, setStatus] = useState<Status>("empty");
   const [entries, setEntries] = useState<PdfEntry[]>([]);
   const [result, setResult] = useState<PdfResult | null>(null);
@@ -315,8 +316,16 @@ function Merger({ tool }: { tool: Tool }) {
 
   const run = async () => {
     if (!entries.length || processing || !infosLoaded || overCap) return;
-    if (!(await ensureUsage())) {
-      setError(USAGE_LIMIT_MESSAGE);
+    const creditSession = await creditGate.ask({
+      toolType: tool.slug,
+      fileCount: entriesRef.current.length,
+      totalBytes: entriesRef.current.reduce((sum, e) => sum + e.size, 0),
+      pdfPages: entriesRef.current.reduce((sum, e) => sum + e.pageCount, 0),
+      outputCount: 1,
+    });
+    if (creditSession === null) return;
+    if ("error" in creditSession) {
+      setError(creditSession.error);
       setStatus("error");
       return;
     }
@@ -326,12 +335,12 @@ function Merger({ tool }: { tool: Tool }) {
     clearResult();
     try {
       const out = await mergePdfs(entriesRef.current.map((e) => e.file));
-      if (token !== runToken.current) return;
+      if (token !== runToken.current) { void creditSession.refund(); return; }
       const res: PdfResult = { ...out, url: URL.createObjectURL(out.blob) };
       resultRef.current = res;
       setResult(res);
       setStatus("success");
-      recordUsageOnce(tool.slug);
+      void creditSession.settle();
       // Metadata-only history for signed-in users; never blocks the result.
       const inputs = entriesRef.current;
       recordHistory({
@@ -344,6 +353,7 @@ function Merger({ tool }: { tool: Tool }) {
         file_size_after: res.size,
       });
     } catch (err) {
+      void creditSession.refund();
       if (token !== runToken.current) return;
       setError(err instanceof Error ? err.message : "Merging failed. Please try again.");
       setStatus("error");
@@ -354,6 +364,7 @@ function Merger({ tool }: { tool: Tool }) {
 
   return (
     <Shell
+      overlay={creditGate.modal}
       tool={tool}
       status={status}
       error={error}
@@ -519,8 +530,7 @@ function Merger({ tool }: { tool: Tool }) {
 
 function Splitter({ tool }: { tool: Tool }) {
   const recordHistory = useRecordHistory();
-  const ensureUsage = useUsageGate();
-  const recordUsageOnce = useRecordUsage();
+  const creditGate = useCreditGate();
   const [status, setStatus] = useState<Status>("empty");
   const [source, setSource] = useState<PdfInfo | null>(null);
   const [rangeInput, setRangeInput] = useState("");
@@ -604,8 +614,16 @@ function Splitter({ tool }: { tool: Tool }) {
 
   const run = async () => {
     if (!source || processing || !parsed?.ok) return;
-    if (!(await ensureUsage())) {
-      setError(USAGE_LIMIT_MESSAGE);
+    const creditSession = await creditGate.ask({
+      toolType: tool.slug,
+      fileCount: 1,
+      totalBytes: source.size,
+      pdfPages: parsed.pages.length,
+      outputCount: mode === "One PDF" ? 1 : parsed.pages.length,
+    });
+    if (creditSession === null) return;
+    if ("error" in creditSession) {
+      setError(creditSession.error);
       setStatus("error");
       return;
     }
@@ -618,12 +636,12 @@ function Splitter({ tool }: { tool: Tool }) {
         mode === "One PDF"
           ? [await extractPages(source.file, parsed.pages, parsed.ranges)]
           : await extractSeparatePdfs(source.file, parsed.pages);
-      if (token !== runToken.current) return;
+      if (token !== runToken.current) { void creditSession.refund(); return; }
       const res = outs.map((o) => ({ ...o, url: URL.createObjectURL(o.blob) }));
       resultsRef.current = res;
       setResults(res);
       setStatus("success");
-      recordUsageOnce(tool.slug);
+      void creditSession.settle();
       // Metadata-only history for signed-in users; never blocks the result.
       for (const r of res) {
         recordHistory({
@@ -637,6 +655,7 @@ function Splitter({ tool }: { tool: Tool }) {
         });
       }
     } catch (err) {
+      void creditSession.refund();
       if (token !== runToken.current) return;
       setError(err instanceof Error ? err.message : "Extraction failed. Please try again.");
       setStatus("error");
@@ -654,6 +673,7 @@ function Splitter({ tool }: { tool: Tool }) {
 
   return (
     <Shell
+      overlay={creditGate.modal}
       tool={tool}
       status={status}
       error={error}

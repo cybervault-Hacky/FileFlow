@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
+import ReferralCard from "@/components/dashboard/ReferralCard";
+import FriendsShortcutCard from "@/components/dashboard/FriendsShortcutCard";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import { useMembership } from "@/components/membership/useMembership";
 import AnimatedNumber from "@/components/animations/AnimatedNumber";
@@ -294,7 +296,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             title="View profile"
             style={{ borderRadius: 999, textDecoration: "none", flexShrink: 0, display: "inline-flex" }}
           >
-            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} />
+            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} avatarId={profile?.avatar_id} />
           </Link>
           <a href="#upload" className="btn btn-dark" style={{ padding: "13px 20px", fontSize: 14 }}>
             <Upload size={16} /> Upload
@@ -328,6 +330,8 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
 
       {/* plan & usage (server-authoritative counts) */}
       <UsageCard />
+      <ReferralCard />
+      <FriendsShortcutCard />
 
       {/* tools */}
       <section id="tools" style={{ marginTop: 48, scrollMarginTop: 90 }} aria-label="Tools">
