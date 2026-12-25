@@ -135,6 +135,12 @@ configured instead of faking a user.
 Verify the Supabase layer with `npm run test:supabase` (unit tests for the
 pure logic; live Auth/RLS behaviour requires a provisioned project).
 
+**Google sign-in** buttons on `/login` and `/signup` use Supabase OAuth
+(`/auth/callback` handles the PKCE exchange). They complete only after the
+Google provider is enabled once in Supabase — see
+[`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md) for the exact one-time
+configuration (Google Cloud OAuth client + Supabase provider settings).
+
 ## Stack
 
 - Next.js 15 (App Router) · React 19 · TypeScript

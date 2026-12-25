@@ -2,7 +2,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import AuthShell, { authInputStyle, ErrorAlert, FieldLabel } from "@/components/auth/AuthShell";
+import { Loader2 } from "lucide-react";
+import AuthShell, { ErrorAlert, FieldLabel } from "@/components/auth/AuthShell";
+import { GoogleSignInButton, OrDivider, PasswordInput } from "@/components/auth/AuthControls";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { friendlyAuthError } from "@/lib/supabase/auth-errors";
 import { postLoginPath } from "@/lib/supabase/routes";
@@ -17,7 +19,11 @@ function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  // Includes OAuth failures redirected back from /auth/callback (?error=).
+  const [error, setError] = useState<string | null>(() => {
+    const e = search.get("error");
+    return e ? friendlyAuthError(e) : null;
+  });
   const [busy, setBusy] = useState(false);
 
   // Already signed in → straight to the dashboard (or the requested page).
@@ -39,12 +45,16 @@ function LoginForm() {
     router.replace(next);
   };
 
+  const signupHref = next !== "/app" ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
+
   return (
     <AuthShell
       title="Welcome"
       accent="back."
       subtitle="Sign in to sync your processing history across devices. Your files always stay in your browser."
     >
+      <GoogleSignInButton nextPath={next} disabled={busy} onError={setError} />
+      <OrDivider />
       <form onSubmit={submit} noValidate style={{ display: "grid", gap: 18 }}>
         <div>
           <FieldLabel htmlFor="login-email">Email</FieldLabel>
@@ -55,7 +65,7 @@ function LoginForm() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            style={authInputStyle}
+            className="auth-input"
           />
         </div>
         <div>
@@ -65,14 +75,12 @@ function LoginForm() {
               Forgot password?
             </Link>
           </div>
-          <input
+          <PasswordInput
             id="login-password"
-            type="password"
             autoComplete="current-password"
             placeholder="Your password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={authInputStyle}
+            onChange={setPassword}
           />
         </div>
         <ErrorAlert message={error} />
@@ -80,15 +88,16 @@ function LoginForm() {
           type="submit"
           disabled={busy}
           className="btn btn-blue"
-          style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.7 : 1 }}
+          style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.75 : 1 }}
         >
+          {busy && <Loader2 size={17} className="auth-spin" aria-hidden />}
           {busy ? "Signing in…" : "Sign in"}
         </button>
       </form>
       <p style={{ textAlign: "center", fontSize: 14, color: "var(--muted)" }}>
-        New to FileFlow?{" "}
-        <Link href="/signup" style={{ fontWeight: 650, color: "var(--blue)" }}>
-          Create an account
+        Don’t have an account?{" "}
+        <Link href={signupHref} style={{ fontWeight: 650, color: "var(--blue)" }}>
+          Sign up
         </Link>
       </p>
     </AuthShell>
