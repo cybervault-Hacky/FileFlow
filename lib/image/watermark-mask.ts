@@ -69,7 +69,7 @@ function supportsCtxFilter(ctx: CanvasRenderingContext2D): boolean {
   }
 }
 
-function drawBlurredRegion(
+export function drawBlurredRegion(
   ctx: CanvasRenderingContext2D,
   source: CanvasImageSource,
   imgW: number,

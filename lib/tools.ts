@@ -11,14 +11,17 @@ export type ToolSlug =
   | "zip-creator"
   | "zip-extractor"
   | "pdf-editor"
-  | "image-watermark";
+  | "image-watermark"
+  | "video-watermark"
+  | "pdf-ocr"
+  | "workflow-builder";
 
 export interface Tool {
   slug: ToolSlug;
   title: string;
   short: string;
   description: string;
-  category: "Image tools" | "PDF tools" | "Archive tools" | "All tools";
+  category: "Image tools" | "PDF tools" | "Archive tools" | "Video tools" | "Automation tools" | "All tools";
   formats: string;
   accent: string;
   chip: string;
@@ -210,6 +213,48 @@ export const TOOLS: Tool[] = [
     seoDescription: "Draw a rectangle over a watermark on your own image and hide it with blur, a solid mask, a band crop, or a replacement overlay. Traditional pixel operations only — with a before/after preview before export.",
     highlights: ["Drag-to-select regions with numeric fine-tuning", "Blur, solid, overlay, crop-to-region and band-excise modes", "Before/after comparison and JPG/PNG/WebP export"],
     limitations: "Masking hides a mark; it cannot reconstruct what was underneath. For images you own or are authorized to edit only — never use it on third-party marks or AI-provenance indicators.",
+  },
+  {
+    slug: "video-watermark",
+    title: "Video Watermark Remover",
+    short: "Mask marks on your videos",
+    description:
+      "Draw a region over a watermark on your own video and hide it with blur, a solid mask or your own overlay — recorded entirely in your browser over a time window you choose.",
+    category: "Video tools",
+    formats: "MP4 · WEBM · MOV",
+    accent: "#7C3AED",
+    chip: "MASK ▶",
+    seoDescription: "Hide watermarks on videos you own with a drag-to-select region, blur/solid/overlay masking and a chosen time window. Frames are drawn to canvas and recorded with MediaRecorder in your browser — the video is never uploaded.",
+    highlights: ["Drag-to-select mask region with numeric fine-tuning", "Blur, solid-fill or replacement-overlay masking over a time window", "Audio carried through where the browser exposes a track; cancel any time"],
+    limitations: "Masking hides pixels; it cannot reconstruct what was underneath, and only for videos you own or are authorized to edit — never third-party, platform or AI-provenance marks. Recording runs in real time (a 2-minute clip takes ~2 minutes), output codec depends on your browser, and long/4K clips need substantial memory.",
+  },
+  {
+    slug: "pdf-ocr",
+    title: "PDF & Image OCR",
+    short: "Scanned pages to text",
+    description:
+      "Turn scanned PDFs and photos of pages into editable text with the classic Tesseract OCR engine — running locally in your browser, with per-page confidence.",
+    category: "PDF tools",
+    formats: "PDF · JPG · PNG → TXT",
+    accent: "#0F766E",
+    chip: "OCR",
+    seoDescription: "Extract text from scanned PDFs and page images with Tesseract.js, the traditional non-AI OCR engine, running entirely in your browser. Pages with an embedded text layer are kept as-is; scanned pages are rasterized and recognized page by page.",
+    highlights: ["Traditional Tesseract LSTM OCR — no AI service, no uploads", "Scanned-only mode keeps existing PDF text layers untouched", "Page-labelled .txt download with word count and average confidence"],
+    limitations: "English only. First run downloads the OCR engine (~7 MB, CDN + same-origin language data) once; accuracy depends on scan quality, contrast and rotation, and handwriting or decorative fonts may not read well. PDFs are capped at 200 pages per run.",
+  },
+  {
+    slug: "workflow-builder",
+    title: "Workflow Builder",
+    short: "Chain steps, run on batches",
+    description:
+      "Build a reusable image pipeline — rotate, crop, resize, compress, convert, rename — then run it over a whole batch with real per-step progress.",
+    category: "Automation tools",
+    formats: "IMAGES ×N · STEPS",
+    accent: "#B45309",
+    chip: "RUN ALL",
+    seoDescription: "Chain FileFlow's browser image engines into a saved, executable workflow: rotate/flip, percentage crop, resize, convert, compress, target-size search and rename — applied to a batch with genuine step-by-step progress and a ZIP download.",
+    highlights: ["Visual step list: add, remove, reorder, configure, validate", "Every step executes with the existing deterministic engines", "Save, rename, duplicate and reuse workflows on this device"],
+    limitations: "Workflows process images (JPG/PNG/WEBP). Free plans save 2 workflows of up to 3 steps; paid plans are unlimited. Saved workflows live on this device — they aren't synced between devices.",
   },
 ];
 

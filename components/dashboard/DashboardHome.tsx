@@ -19,9 +19,12 @@ import {
   RefreshCw,
   Scaling,
   Scissors,
+  ScanText,
   Search,
   Trash2,
   Upload,
+  Video,
+  Workflow,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
@@ -56,9 +59,12 @@ const ICONS: Record<ToolSlug, typeof RefreshCw> = {
   "zip-extractor": FileArchive,
   "pdf-editor": FilePen,
   "image-watermark": Eraser,
+  "video-watermark": Video,
+  "pdf-ocr": ScanText,
+  "workflow-builder": Workflow,
 };
 
-const FILTERS = ["All tools", "Image tools", "PDF tools", "Archive tools"] as const;
+const FILTERS = ["All tools", "Image tools", "PDF tools", "Archive tools", "Video tools", "Automation tools"] as const;
 type Filter = (typeof FILTERS)[number];
 
 const container = {

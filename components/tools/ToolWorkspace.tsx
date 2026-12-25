@@ -27,6 +27,9 @@ import InspectorWorkspace from "./InspectorWorkspace";
 import ZipWorkspace from "./ZipWorkspace";
 import PdfEditorWorkspace from "./PdfEditorWorkspace";
 import WatermarkWorkspace from "./WatermarkWorkspace";
+import VideoWorkspace from "./VideoWorkspace";
+import OcrWorkspace from "./OcrWorkspace";
+import WorkflowWorkspace from "./WorkflowWorkspace";
 
 type Phase = "idle" | "processing" | "preview";
 
@@ -442,5 +445,8 @@ export default function ToolWorkspace({ slug }: { slug: string }) {
   if (tool.slug === "zip-creator" || tool.slug === "zip-extractor") return <ZipWorkspace tool={tool} />;
   if (tool.slug === "pdf-editor") return <PdfEditorWorkspace tool={tool} />;
   if (tool.slug === "image-watermark") return <WatermarkWorkspace tool={tool} />;
+  if (tool.slug === "video-watermark") return <VideoWorkspace tool={tool} />;
+  if (tool.slug === "pdf-ocr") return <OcrWorkspace tool={tool} />;
+  if (tool.slug === "workflow-builder") return <WorkflowWorkspace tool={tool} />;
   return <LegacyWorkspace slug={slug} />;
 }

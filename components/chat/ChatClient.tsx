@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  Ban, Check, CheckCheck, Download, FileText, Flag, Image as ImageIcon, Loader2,
+  Ban, Check, CheckCheck, Download, FileText, Flag, Image as ImageIcon, Loader2, Lock,
   MessageCircle, RefreshCw, Send, ShieldAlert, Upload, X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -14,25 +14,62 @@ import {
   blockUser, reportUser, type SocialProfile,
 } from "@/lib/social/client";
 import {
-  fetchShareDownloadUrl, fetchThread, formatBytes, formatTime, markThreadRead,
+  fetchThread, formatBytes, formatTime, markThreadRead, requestShareDownload,
   sendMessage, uploadShare, type ChatMessage, type ThreadData,
 } from "@/lib/social/chatClient";
+import { parseShareControls, SHARE_EXPIRY_OPTIONS } from "@/lib/social/share-policy";
 
 const cardStyle: React.CSSProperties = {
   marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: "clamp(20px,3vw,26px)",
 };
 
-function AttachmentCard({ messageId, attachment }: { messageId: string; attachment: NonNullable<ChatMessage["attachment"]> }) {
+function AttachmentCard({
+  messageId,
+  attachment,
+  isSender,
+}: {
+  messageId: string;
+  attachment: NonNullable<ChatMessage["attachment"]>;
+  isSender: boolean;
+}) {
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [password, setPassword] = useState("");
+  const [shareError, setShareError] = useState<string | null>(null);
   const isImage = attachment.mime_type.startsWith("image/");
-  const revoked = attachment.status !== "active";
+  const unavailable = attachment.status !== "active";
+  const needsPassword = Boolean(attachment.password_protected && !isSender);
+  const statusLabel =
+    attachment.status === "revoked"
+      ? "Revoked"
+      : attachment.status === "expired"
+        ? "Expired"
+        : attachment.status === "limit_reached"
+          ? "Download limit reached"
+          : "Private share";
+  const expiresLabel = attachment.expires_at
+    ? ` · expires ${new Date(attachment.expires_at).toLocaleDateString([], { day: "numeric", month: "short" })}`
+    : "";
+  const downloadsLabel =
+    attachment.max_downloads != null
+      ? ` · ${attachment.download_count ?? 0}/${attachment.max_downloads} downloads`
+      : "";
 
   const open = async () => {
+    if (needsPassword && !password) {
+      setShareError("Enter the password the sender gave you for this share.");
+      return;
+    }
     setLoading(true);
-    const signed = await fetchShareDownloadUrl(attachment.id);
-    setUrl(signed);
+    setShareError(null);
+    const result = await requestShareDownload(attachment.id, needsPassword ? password : undefined);
     setLoading(false);
+    if (result.ok) {
+      setUrl(result.url);
+      setPassword("");
+    } else {
+      setShareError(result.message);
+    }
   };
 
   return (
@@ -44,11 +81,16 @@ function AttachmentCard({ messageId, attachment }: { messageId: string; attachme
         <span style={{ minWidth: 0, flex: 1 }}>
           <span style={{ display: "block", fontSize: 13, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{attachment.filename}</span>
           <span style={{ display: "block", fontSize: 11.5, color: "var(--muted)" }}>
-            {formatBytes(attachment.size_bytes)} · {revoked ? "Revoked" : "Private share"}
+            {formatBytes(attachment.size_bytes)} · {statusLabel}
+            {!unavailable && expiresLabel}
+            {!unavailable && downloadsLabel}
           </span>
         </span>
+        {attachment.password_protected && !unavailable && (
+          <Lock size={13} style={{ color: "var(--muted)", flexShrink: 0 }} aria-label="Password-protected share" />
+        )}
       </div>
-      {!revoked && (
+      {!unavailable && (
         url ? (
           <div style={{ marginTop: 10 }}>
             {isImage && (
@@ -56,13 +98,29 @@ function AttachmentCard({ messageId, attachment }: { messageId: string; attachme
               <img src={url} alt={attachment.filename} style={{ width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 10 }} />
             )}
             <a href={url} download={attachment.filename} target="_blank" rel="noreferrer" style={{ marginTop: 8, display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5, fontWeight: 650, color: "var(--blue)" }}>
-              <Download size={14} /> Download
+              <Download size={14} /> Download (link valid ~60s)
             </a>
           </div>
         ) : (
-          <button onClick={() => void open()} disabled={loading} style={{ marginTop: 10, display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 12px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 650, color: "var(--ink-2)", cursor: "pointer" }}>
-            {loading ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={14} />} {isImage ? "Preview" : "Download"}
-          </button>
+          <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+            {needsPassword && (
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Share password"
+                aria-label={`Password for ${attachment.filename}`}
+                autoComplete="off"
+                style={{ width: "100%", padding: "8px 11px", borderRadius: 10, border: "1px solid var(--line-2)", background: "var(--surface)", fontSize: 13, color: "var(--ink)" }}
+              />
+            )}
+            <button onClick={() => void open()} disabled={loading} style={{ display: "inline-flex", gap: 6, alignItems: "center", justifyContent: "center", padding: "8px 12px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 650, color: "var(--ink-2)", cursor: "pointer" }}>
+              {loading ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={14} />} {isImage ? "Preview" : "Download"}
+            </button>
+            {shareError && (
+              <p role="alert" style={{ margin: 0, fontSize: 12, color: "#b3261e", lineHeight: 1.5 }}>{shareError}</p>
+            )}
+          </div>
         )
       )}
       <span style={{ display: "none" }}>{messageId}</span>
@@ -88,6 +146,10 @@ export function ChatThread({
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [showShareHelp, setShowShareHelp] = useState(initialSharePrompt ?? false);
+  const [shareOptionsOpen, setShareOptionsOpen] = useState(false);
+  const [shareExpiryHours, setShareExpiryHours] = useState<number>(24 * 30);
+  const [shareMaxDownloads, setShareMaxDownloads] = useState<string>("");
+  const [sharePassword, setSharePassword] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -157,9 +219,22 @@ export function ChatThread({
 
   const onPickFile = async (file: File | undefined) => {
     if (!file) return;
+    const controls = parseShareControls({
+      expiresInHours: shareExpiryHours,
+      maxDownloads: shareMaxDownloads === "" ? undefined : Number(shareMaxDownloads),
+      password: sharePassword || undefined,
+    });
+    if (typeof controls === "string") {
+      setNotice(controls);
+      return;
+    }
     setUploading(true);
     setNotice(null);
-    const result = await uploadShare(file, peerId);
+    const result = await uploadShare(file, peerId, {
+      expiresInHours: shareExpiryHours,
+      maxDownloads: controls.maxDownloads,
+      password: controls.password ?? undefined,
+    });
     if (!result) {
       setUploading(false);
       setNotice("Upload failed — check the file type/size or your connection, then try again.");
@@ -168,7 +243,11 @@ export function ChatThread({
     const ok = await sendMessage(peerId, "", result.share.id);
     setUploading(false);
     if (ok) {
-      setNotice("File shared privately with your friend.");
+      setSharePassword("");
+      setShareOptionsOpen(false);
+      const limitNote = controls.maxDownloads ? ` Recipient downloads: ${controls.maxDownloads}.` : "";
+      const passwordNote = controls.password ? " It’s password-protected — tell your friend the password separately." : "";
+      setNotice(`File shared privately with your friend.${limitNote}${passwordNote}`);
       await load();
     } else {
       setNotice("The file uploaded but the message didn’t send. Please retry sharing it.");
@@ -266,7 +345,7 @@ export function ChatThread({
                 fontSize: 14.5, lineHeight: 1.5, wordBreak: "break-word",
               }}>
                 {m.body}
-                {m.attachment && <AttachmentCard messageId={m.id} attachment={m.attachment} />}
+                {m.attachment && <AttachmentCard messageId={m.id} attachment={m.attachment} isSender={mine} />}
               </div>
               <p style={{ marginTop: 4, fontSize: 11, color: "var(--faint)", display: "flex", gap: 5, alignItems: "center", justifyContent: mine ? "flex-end" : "flex-start" }}>
                 {formatTime(m.createdAt)}
@@ -277,11 +356,71 @@ export function ChatThread({
         })}
       </div>
 
+      {shareOptionsOpen && (
+        <section aria-label="Share controls" style={{ borderTop: "1px solid var(--line)", paddingTop: 14, display: "grid", gap: 10 }}>
+          <p style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>Share controls</p>
+          <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted)", lineHeight: 1.55 }}>
+            The file is stored privately and only {peerName} can open it. Downloads use a 60-second link.
+            A password must be told to your friend separately — FileFlow never sends it in the message.
+          </p>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 650, color: "var(--muted)" }}>
+              Expires after
+              <select
+                value={shareExpiryHours}
+                onChange={(e) => setShareExpiryHours(Number(e.target.value))}
+                aria-label="Share expiry"
+                style={{ padding: "9px 11px", borderRadius: 11, border: "1px solid var(--line-2)", background: "var(--surface)", fontSize: 13.5, color: "var(--ink)" }}
+              >
+                {SHARE_EXPIRY_OPTIONS.map((o) => (
+                  <option key={o.hours} value={o.hours}>{o.label}</option>
+                ))}
+              </select>
+            </label>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 650, color: "var(--muted)" }}>
+              Recipient downloads
+              <select
+                value={shareMaxDownloads}
+                onChange={(e) => setShareMaxDownloads(e.target.value)}
+                aria-label="Download limit"
+                style={{ padding: "9px 11px", borderRadius: 11, border: "1px solid var(--line-2)", background: "var(--surface)", fontSize: 13.5, color: "var(--ink)" }}
+              >
+                <option value="">Unlimited</option>
+                <option value="1">1 download</option>
+                <option value="5">5 downloads</option>
+                <option value="10">10 downloads</option>
+                <option value="25">25 downloads</option>
+              </select>
+            </label>
+            <label style={{ display: "grid", gap: 4, fontSize: 12, fontWeight: 650, color: "var(--muted)" }}>
+              Password (optional, 6+ chars)
+              <input
+                type="password"
+                value={sharePassword}
+                onChange={(e) => setSharePassword(e.target.value)}
+                aria-label="Optional share password"
+                autoComplete="off"
+                placeholder="Leave blank for none"
+                style={{ padding: "9px 11px", borderRadius: 11, border: "1px solid var(--line-2)", background: "var(--surface)", fontSize: 13.5, color: "var(--ink)", minWidth: 190 }}
+              />
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn btn-dark" style={{ padding: "9px 15px", fontSize: 13 }} disabled={uploading} onClick={() => fileRef.current?.click()}>
+              <Upload size={14} /> Choose file to share
+            </button>
+            <button type="button" className="btn btn-ghost" style={{ padding: "9px 15px", fontSize: 13 }} onClick={() => { setShareOptionsOpen(false); setSharePassword(""); }}>
+              Close
+            </button>
+          </div>
+        </section>
+      )}
+
       <form onSubmit={(e) => void send(e)} style={{ display: "flex", gap: 8, alignItems: "flex-end", borderTop: "1px solid var(--line)", paddingTop: 14 }}>
         <input ref={fileRef} type="file" accept="image/*,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx" hidden aria-hidden="true" tabIndex={-1}
           onChange={(e) => { void onPickFile(e.target.files?.[0]); e.target.value = ""; }} />
-        <button type="button" aria-label="Share a private file copy" title="Share a private file copy" disabled={uploading}
-          onClick={() => fileRef.current?.click()}
+        <button type="button" aria-label="Share a private file copy" title="Share a private file copy — set expiry, download limit and an optional password" aria-expanded={shareOptionsOpen} disabled={uploading}
+          onClick={() => setShareOptionsOpen((v) => !v)}
           style={{ width: 44, height: 44, borderRadius: 12, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color: "var(--ink-2)", flexShrink: 0 }}>
           {uploading ? <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} /> : <Upload size={18} />}
         </button>

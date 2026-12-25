@@ -19,8 +19,9 @@ with explicit approval. Redeem codes `FILEFLOW404` (15 credits) and `PROFINDER`
 - Tier (client limits only): `useMembership()` (server-verified).
 - Discovery: `DashboardHome` already has search + category filter; new tools
   join via the `lib/tools.ts` registry automatically.
-- Sharing: `file_shares` already has expiry (30d default); download limits and
-  password protection are a Phase B migration (below).
+- Sharing: `file_shares` expiry (30d default) was unenforced until Phase B;
+  Phase B adds enforced expiry, atomic download limits and optional
+  scrypt-hashed passwords (migration `20261232000000_share_controls.sql`).
 
 ## Dependency evaluation
 
@@ -28,8 +29,9 @@ with explicit approval. Redeem codes `FILEFLOW404` (15 credits) and `PROFINDER`
 |---|---|---|---|
 | `fflate@0.8.4` | MIT | ~30 KB gzip (tree-shaken zip/unzip) | **Adopted** — ZIP create/extract. Central-directory pre-checks hand-rolled for zip-bomb/path-traversal safety. |
 | `exifr@7.1.3` | MIT | ~1.3 MB unpacked | Skipped — a focused built-in JPEG/TIFF EXIF parser is smaller (0 KB) and unit-testable. |
-| `tesseract.js@7` | Apache-2.0 | core+`eng` fetched from CDN at runtime (~8 MB, user-downloaded, nothing uploaded) | **Phase B** — image OCR. Not browser-verifiable in the build sandbox; implement with in-browser tests. |
-| `pdfjs-dist@6` | Apache-2.0 | 37 MB unpacked, lazy route chunk | **Phase B** — PDF page thumbnails + scanned-PDF OCR rasterization. Phase A page editor works from genuine pdf-lib page data (numbers/sizes/rotation) without raster thumbnails. |
+| `tesseract.js@5.1.1` (+ `tesseract.js-core@5.1.1`) | Apache-2.0 | API bundled lazily (~67 KB); worker+core fetched from pinned jsDelivr URLs on first OCR run (~4 MB, browser-cached; nothing uploaded) | **Adopted (Phase B)** — mature v5 line; Node smoke test passes (`test:phaseb`). v7 assessed but v5 is the battle-tested browser build. |
+| `@tesseract.js-data/eng@1.0.0` | MIT | `4.0.0_best_int/eng.traineddata.gz` 2.95 MB, served same-origin from `/public/ocr` | **Adopted (Phase B)** — exact filename Tesseract.js requests; LSTM-best-int data suits OEM 1. |
+| `pdfjs-dist@6.5.438` | Apache-2.0 | main module lazy route chunk (~475 KB min); worker pinned jsDelivr (version-matched), fetched only for PDF OCR | **Adopted (Phase B)** — scanned-PDF rasterization + text-layer detection only; pdf-lib remains the editor engine. |
 
 ## Phase A (this increment) — implemented and tested
 
@@ -77,22 +79,69 @@ Credits: one existing-formula quote per operation/batch (see audit). Inspector
 is a read-only local analysis charged like other signed-in Free operations;
 guests follow the existing free-guest behaviour.
 
-## Phase B (next increment, documented — not faked)
+## Phase B — implemented and tested (this increment)
 
-- **Video Watermark Utility**: canvas + `captureStream`/`MediaRecorder`
-  masking (blur/solid regions, time windows, cancel, audio via
-  `AudioContext` — browser-dependent codecs, WebM/MP4). Needs browser QA
-  (performance/memory differ sharply by device); implement after Phase A
-  ships. FFmpeg.wasm rejected for now: ~30 MB core + high memory on mobile.
-- **OCR (Tesseract.js)**: image OCR first, then scanned-PDF via pdfjs-dist
-  rasterization. Conventional OCR engine only; limitations shown in UI.
-- **Visual Workflow Builder**: deterministic step pipeline
-  (resize → compress → convert → rotate/flip) executed by the existing
-  engines, saved workflows per user. Free: 2 saved / 3 steps; Pro+: unlimited.
-- **Sharing upgrades**: download limits + optional password (server-verified
-  hash, signed download URLs), download tracking — additive migration on
-  `file_shares`, friend sharing preserved.
-- **Team features**: shared workflows/presets via existing team tier surface.
+1. **Video Watermark Utility** (`video-watermark`): drag/numeric region,
+   blur / solid / overlay masking over a chosen time window, canvas +
+   `captureStream` + `MediaRecorder` recording in real time, audio routed
+   via Web Audio (speaker silenced during capture) or element
+   `captureStream` where exposed, cancel with refund. Output codec is
+   probed (`MediaRecorder.isTypeSupported`: MP4 → WebM) and the UI shows
+   an honest unavailable state when a browser can't record. Limits stated
+   in-tool: real-time recording (tab must stay visible), 512 MB input cap,
+   30-minute window cap, masks hide pixels — no reconstruction, owned
+   content only. FFmpeg.wasm remains rejected (~30 MB core, high mobile
+   memory) in favour of native APIs.
+2. **PDF & Image OCR** (`pdf-ocr`): Tesseract.js LSTM (OEM 1) + PDF.js
+   rasterization. Images are decoded and normalized to PNG; PDF pages
+   are rasterized (scale 1–3, dimension/pixel caps) and pages with an
+   embedded text layer are kept verbatim in scanned-only mode. Output is
+   page-labelled `.txt` with word count + average confidence — explicitly
+   not a searchable-PDF rebuild. English only; 200-page cap; first run
+   downloads the pinned engine (~7 MB total, cached). A real recognition
+   smoke test runs in `test:phaseb` (Node worker + repo screenshot).
+3. **Visual Workflow Builder** (`workflow-builder`): add/remove/reorder/
+   configure/validate steps (rotate-flip, %-crop, resize, convert,
+   compress, target-size, rename), predicted output dimensions, genuine
+   per-step execution over a batch with item/step progress, cancel,
+   per-file results, optional ZIP. Save/rename (name field)/duplicate/
+   delete/reuse via device-local storage keyed by account. Free: 2 saved,
+   3 steps; paid: unlimited. One credit quote per run.
+4. **Sharing upgrades**: sender-chosen expiry (1h/24h/7d/30d, enforced),
+   recipient download limits consumed atomically by the
+   `ff_consume_file_share_download` RPC (row-locked; sender previews
+   don't consume), optional password (scrypt hash+salt server-only,
+   verified with timing-safe compare; sender isn't re-prompted),
+   download counts/last-downloaded tracking in Chat home + thread cards,
+   effective status (revoked/expired/limit_reached) computed server-side,
+   direct authenticated bucket reads dropped (API-minted 60s signed URLs
+   only). Friend sharing, private bucket, notifications preserved.
+   Migration: `20261232000000_share_controls.sql`.
+5. **SEO/discovery**: registry entries for all three tools (Video tools /
+   Automation tools categories + dashboard filters/icons), public
+   `/tools/[slug]` pages and sitemap extended automatically (16 tools).
+
+Credits: unchanged formula — one server-authoritative quote/reserve/
+settle/refund per operation/run via the existing gate. No prices or
+membership logic changed; no new paid benefits invented (workflow limits
+are the previously documented Free/paid split).
+
+### Browser compatibility & performance notes (Phase B)
+
+- **Video**: needs `MediaRecorder` + `canvas.captureStream` (current
+  Chrome/Edge/Firefox; Safari where MediaRecorder exists). MP4 output
+  only where the platform encoder supports it (Safari/newer Chrome),
+  else WebM. Recording is real-time and memory-bound by output size —
+  4K/long windows can jank on phones; output-size scaling is offered.
+- **OCR**: Tesseract.js needs WebAssembly + Web Workers (all modern
+  browsers; SIMD used when available, non-SIMD fallback otherwise).
+  PDF.js v6 needs a modern evergreen browser. First-run engine download
+  (~7 MB) requires network access to jsDelivr; failures surface as
+  honest errors with retry. Accuracy tracks scan quality.
+- **Workflows**: same canvas limits as Phase A image tools (25 MB input,
+  50 MP output); sequential per-file execution keeps memory flat.
+- **Sharing**: server-side Node runtime (scrypt needs the Node crypto
+  APIs already used by API routes); no client changes to storage model.
 
 ## Preservation checklist
 

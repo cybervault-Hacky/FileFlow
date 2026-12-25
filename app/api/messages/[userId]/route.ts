@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { assertAcceptedFriends, findConversation } from "@/lib/social/chat";
 import { publicProfiles } from "@/lib/social/friends";
+import { effectiveShareStatus } from "@/lib/social/share-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,9 +60,26 @@ export async function GET(
   if (shareIds.length) {
     const { data: shares } = await admin
       .from("file_shares")
-      .select("id, filename, mime_type, size_bytes, status")
+      .select(
+        "id, filename, mime_type, size_bytes, status, expires_at, download_count, max_downloads, last_downloaded_at, password_hash"
+      )
       .in("id", shareIds);
-    for (const s of shares ?? []) shareById.set((s as { id: string }).id, s);
+    for (const raw of shares ?? []) {
+      const s = raw as Record<string, unknown> & { password_hash?: string | null };
+      // Never expose the hash — only that a password is set — and fold
+      // expiry/limit into the effective status the UI renders.
+      const { password_hash: _hash, ...rest } = s;
+      shareById.set(s.id as string, {
+        ...rest,
+        status: effectiveShareStatus({
+          status: String(s.status ?? "active"),
+          expires_at: (s.expires_at as string | null) ?? null,
+          download_count: (s.download_count as number | null) ?? null,
+          max_downloads: (s.max_downloads as number | null) ?? null,
+        }),
+        password_protected: Boolean(_hash),
+      });
+    }
   }
 
   return NextResponse.json({

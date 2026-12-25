@@ -3,7 +3,7 @@ import { motion, useScroll, useTransform, type MotionValue } from "framer-motion
 import { useReducedMotionSafe } from "../animations/useReducedMotionSafe";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Archive, ArrowUpRight, Crop, Eraser, FileArchive, FilePen, FileSearch, RefreshCw, Minimize2, Scaling, Layers, Scissors, FolderSync } from "lucide-react";
+import { Archive, ArrowUpRight, Crop, Eraser, FileArchive, FilePen, FileSearch, RefreshCw, Minimize2, Scaling, Layers, Scissors, FolderSync, ScanText, Video, Workflow } from "lucide-react";
 import { TOOLS, type Tool } from "@/lib/tools";
 import Reveal from "../animations/Reveal";
 
@@ -21,6 +21,9 @@ const ICONS: Record<string, typeof RefreshCw> = {
   "zip-extractor": FileArchive,
   "pdf-editor": FilePen,
   "image-watermark": Eraser,
+  "video-watermark": Video,
+  "pdf-ocr": ScanText,
+  "workflow-builder": Workflow,
 };
 
 /** The approved landing showcase presents the original six tools; the

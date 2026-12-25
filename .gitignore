@@ -15,3 +15,5 @@ next-env.d.ts
 .test-build-credits/
 .test-build-redeem/
 .test-build-admin/
+.test-build-expansion/
+.test-build-phaseb/

@@ -3,6 +3,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { assertAcceptedFriends, sanitizeFilename, SHARE_MIME_ALLOWLIST, shareLimits } from "@/lib/social/chat";
 import { notifyUser } from "@/lib/notifications";
+import { parseShareControls } from "@/lib/social/share-policy";
+import { hashSharePassword } from "@/lib/social/share-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +32,17 @@ export async function POST(request: Request) {
   const file = form?.get("file") as File | null;
   const recipientId = String(form?.get("recipientId") ?? "");
   if (!file || !recipientId) return NextResponse.json({ code: "invalid_request" }, { status: 400 });
+
+  // Sender-chosen expiry / download limit / optional password. Defaults
+  // preserve the previous behaviour (30-day expiry, unlimited downloads).
+  const controls = parseShareControls({
+    expiresInHours: form?.get("expiresInHours") ?? undefined,
+    maxDownloads: form?.get("maxDownloads") ?? undefined,
+    password: form?.get("password") ?? undefined,
+  });
+  if (typeof controls === "string") {
+    return NextResponse.json({ code: "invalid_share_controls", message: controls }, { status: 400 });
+  }
 
   const limits = shareLimits();
   const filename = sanitizeFilename(file.name || "file");
@@ -72,6 +85,10 @@ export async function POST(request: Request) {
   });
   if (upErr) return NextResponse.json({ code: "upload_failed" }, { status: 500 });
 
+  const passwordHash = controls.password
+    ? await hashSharePassword(controls.password)
+    : null;
+
   const { data: share, error } = await admin
     .from("file_shares")
     .insert({
@@ -82,8 +99,12 @@ export async function POST(request: Request) {
       mime_type: file.type,
       size_bytes: file.size,
       status: "active",
+      expires_at: controls.expiresAt,
+      max_downloads: controls.maxDownloads,
+      password_hash: passwordHash?.hash ?? null,
+      password_salt: passwordHash?.salt ?? null,
     })
-    .select("id, filename, mime_type, size_bytes, created_at")
+    .select("id, filename, mime_type, size_bytes, created_at, expires_at, max_downloads, download_count")
     .maybeSingle();
   if (error || !share) {
     await admin.storage.from("shared-files").remove([path]).catch(() => undefined);
