@@ -6,11 +6,11 @@
  *   - Free avatars: usable by everyone, plain gradients, no animation.
  *   - Pro avatars: require an active Pro identity (tier "pro" or higher).
  *   - Team avatars: require an active Team identity ("team").
- *   - Developer avatars: ARCHITECTURE ONLY in this phase. The catalog
- *     reserves the "developer" requirement tier so future developer
- *     entitlements can plug in, but no current tier resolves to it, so
- *     developer avatars are locked for everyone and never shown in the
- *     picker. No developer accounts/pages/entitlements exist yet.
+ *   - Developer avatars: require the special Developer identity
+ *     ("developer") — the single verified trusted account resolved
+ *     server-side in lib/membership/resolve.ts. Locked for all other
+ *     tiers (shown greyed in the picker). No developer portal, API
+ *     keys, or extra dashboards exist — this is identity only.
  *
  * Graceful fallback: `resolveAvatar` returns the free default whenever
  * the stored avatar is unknown or locked for the user's CURRENT tier
@@ -19,7 +19,7 @@
  */
 import type { IdentityTier } from "./tiers";
 
-export type AvatarRequirement = IdentityTier | "developer";
+export type AvatarRequirement = IdentityTier;
 export type AvatarPattern =
   | "plain"
   | "aurora"
@@ -57,9 +57,10 @@ export const AVATAR_CATALOG: AvatarDef[] = [
   { id: "team-crest", label: "Crest", requiredTier: "team", gradient: "linear-gradient(135deg, #B07D2B, #E8B84B 55%, #F3E5C0)", pattern: "crest" },
   { id: "team-halo", label: "Halo", requiredTier: "team", gradient: "linear-gradient(135deg, #2DD4BF, #E8B84B 80%)", pattern: "halo" },
   { id: "team-onyx", label: "Onyx", requiredTier: "team", gradient: "linear-gradient(135deg, #111318, #7A5514 60%, #E8B84B)", pattern: "onyx" },
-  // --- Developer (future-ready architecture only; locked for everyone
-  // today and intentionally excluded from the picker UI) ---
-  { id: "dev-aurora", label: "Developer Aurora", requiredTier: "developer", gradient: "linear-gradient(135deg, #0EA5E9, #6366F1 55%, #A855F7)", pattern: "aurora" },
+  // --- Developer (special trusted account only; cyan/emerald family) ---
+  { id: "dev-signal", label: "Signal", requiredTier: "developer", gradient: "linear-gradient(135deg, #22D3EE, #34D399 55%, #A3E635)", pattern: "aurora" },
+  { id: "dev-circuit", label: "Circuit", requiredTier: "developer", gradient: "linear-gradient(135deg, #065F46, #34D399 55%, #22D3EE)", pattern: "orbit" },
+  { id: "dev-core", label: "Core", requiredTier: "developer", gradient: "linear-gradient(135deg, #111318, #0F766E 60%, #22D3EE)", pattern: "prism" },
 ];
 
 export function avatarById(id: string | null | undefined): AvatarDef | null {
@@ -70,13 +71,13 @@ export function avatarById(id: string | null | undefined): AvatarDef | null {
 export const DEFAULT_AVATAR: AvatarDef =
   AVATAR_CATALOG.find((a) => a.id === DEFAULT_AVATAR_ID) ?? AVATAR_CATALOG[0];
 
-/** free < pro < team; developer is out of reach for every current tier. */
+/** free < pro < team < developer (special trusted account). */
 export function tierRank(tier: AvatarRequirement): number {
   switch (tier) {
     case "free": return 0;
     case "pro": return 1;
     case "team": return 2;
-    case "developer": return 99;
+    case "developer": return 3;
   }
 }
 
@@ -99,9 +100,10 @@ export function effectiveAvatarId(avatarId: string | null | undefined, tier: Ide
   return resolveAvatar(avatarId, tier).id;
 }
 
-/** Avatars the picker may offer (developer-tier reserved, not shown). */
+/** Avatars the picker may offer. Developer avatars are included so the
+ *  developer account can select them; every other tier sees them locked. */
 export function pickableAvatars(): AvatarDef[] {
-  return AVATAR_CATALOG.filter((a) => a.requiredTier !== "developer");
+  return [...AVATAR_CATALOG];
 }
 
 export function requirementLabel(requiredTier: AvatarRequirement): string {

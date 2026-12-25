@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
-import { identityTierForEntitlement } from "@/lib/membership/tiers";
+import { resolveIdentityTier } from "@/lib/membership/resolve";
 import { avatarById, canUseAvatar, effectiveAvatarId } from "@/lib/membership/avatars";
 
 export const runtime = "nodejs";
@@ -28,14 +28,9 @@ export async function POST(request: Request) {
   const admin = getSupabaseAdminClient();
   if (!admin) return NextResponse.json({ code: "avatars_not_configured" }, { status: 503 });
 
-  const { data: entitlement } = await admin
-    .from("plan_entitlements")
-    .select("plan, status, current_period_end")
-    .eq("user_id", user.id)
-    .order("updated_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const tier = identityTierForEntitlement(entitlement as never);
+  // Server-resolved tier (Developer override → real entitlement).
+  // The request body can never influence this.
+  const tier = await resolveIdentityTier(admin, user.id, user.email);
   if (!canUseAvatar(def, tier)) {
     return NextResponse.json({ code: "avatar_locked", requiredTier: def.requiredTier }, { status: 403 });
   }

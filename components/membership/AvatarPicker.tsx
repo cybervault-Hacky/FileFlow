@@ -61,7 +61,7 @@ export default function AvatarPicker({
     <div style={{ marginTop: 26 }}>
       <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}>
         <h3 style={{ fontSize: 14.5, fontWeight: 700 }}>Profile avatar</h3>
-        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Free avatars for everyone · animated avatars with Pro · plus Team exclusives</span>
+        <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Free avatars for everyone · animated avatars with Pro · Team and Developer exclusives</span>
       </div>
       <ul style={{ marginTop: 14, listStyle: "none", padding: 0, display: "flex", flexWrap: "wrap", gap: 12 }} aria-label="Choose your avatar">
         {pickableAvatars().map((def) => {
@@ -88,7 +88,7 @@ export default function AvatarPicker({
                 {/* Preview renders with the avatar's own tier so locked
                     premium looks are visible — selection stays gated. */}
                 <MembershipAvatar
-                  tier={def.requiredTier === "developer" ? "free" : def.requiredTier}
+                  tier={def.requiredTier}
                   avatarId={def.id}
                   initials={initials}
                   size={46}

@@ -5,6 +5,7 @@ import { createSupabasePaymentStore } from "@/lib/payments/store";
 import { effectivePlan, type EntitlementLike } from "@/lib/payments/plans";
 import { estimateCost, sanitizeWorkload, type WorkloadInput } from "@/lib/credits/pricing";
 import { createCreditStore, CreditError } from "@/lib/credits/store";
+import { isDeveloperUser } from "@/lib/membership/resolve";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,15 @@ export async function POST(request: Request) {
   const admin = getSupabaseAdminClient();
   if (!admin) return NextResponse.json({ code: "credits_not_configured" }, { status: 503 });
 
+  // Developer override: unlimited, no reservation, no deduction,
+  // and no ledger rows are ever written for this account here.
+  if (await isDeveloperUser(admin, user.id, user.email)) {
+    return NextResponse.json({
+      unlimited: true,
+      cost: 0,
+      reservationId: null,
+    });
+  }
   const payments = createSupabasePaymentStore(admin);
   const entitlement = (await payments.getEntitlement(user.id).catch(() => null)) as EntitlementLike | null;
   if (effectivePlan(entitlement, new Date()) !== "free") {

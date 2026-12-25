@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { identityTierForEntitlement, type IdentityTier } from "@/lib/membership/tiers";
+import { developerUserIds } from "@/lib/membership/resolve";
 
 export function pairOf(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
@@ -51,6 +52,10 @@ export async function publicProfiles(
   const tierByUser = new Map<string, IdentityTier>();
   for (const e of entitlements ?? []) {
     tierByUser.set(e.user_id as string, identityTierForEntitlement(e as never));
+  }
+  // Developer override (service-role table; never client-supplied).
+  for (const devId of await developerUserIds(admin, userIds)) {
+    tierByUser.set(devId, "developer");
   }
   const onlineByUser = new Set<string>();
   for (const p of presence ?? []) {

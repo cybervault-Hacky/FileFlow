@@ -111,7 +111,7 @@ const PAST = "2026-01-24T10:00:00.000Z";
     assert.ok(team.every((a) => a.pattern !== "plain" && !pro.some((p) => p.pattern === a.pattern && p.gradient === a.gradient)), "team visibly distinct");
     const dev = av.AVATAR_CATALOG.filter((a) => a.requiredTier === "developer");
     assert.ok(dev.length >= 1, "developer slot reserved for architecture");
-    assert.ok(!av.pickableAvatars().some((a) => a.requiredTier === "developer"), "developer avatars not pickable now");
+    assert.ok(av.pickableAvatars().some((a) => a.requiredTier === "developer"), "developer avatars listed (locked for non-developers)");
   });
 
   await t("avatar entitlement matrix + graceful fallback", async () => {
@@ -123,12 +123,17 @@ const PAST = "2026-01-24T10:00:00.000Z";
     assert.equal(av.canUseAvatar(byId("team-crest"), "pro"), false);
     assert.equal(av.canUseAvatar(byId("team-crest"), "team"), true);
     assert.equal(av.canUseAvatar(byId("pro-aurora"), "team"), true, "higher tier includes lower premium");
-    assert.equal(av.canUseAvatar(byId("dev-aurora"), "team"), false, "no developer entitlements yet");
+    assert.equal(av.canUseAvatar(byId("dev-signal"), "team"), false, "developer avatars locked below developer tier");
+    assert.equal(av.canUseAvatar(byId("dev-signal"), "developer"), true, "developer account unlocks developer avatars");
+    assert.equal(av.canUseAvatar(byId("team-crest"), "developer"), true, "developer includes every lower premium avatar");
+    assert.equal(av.canUseAvatar(byId("pro-aurora"), "developer"), true);
     // downgrade/expiry/unknown all degrade to the free default
     assert.equal(av.resolveAvatar("team-crest", "free").id, "free-default");
     assert.equal(av.resolveAvatar("pro-aurora", "free").id, "free-default");
     assert.equal(av.resolveAvatar("does-not-exist", "team").id, "free-default");
     assert.equal(av.resolveAvatar(null, "pro").id, "free-default");
+    assert.equal(av.resolveAvatar("dev-signal", "team").id, "free-default", "locked developer avatar falls back gracefully");
+    assert.equal(av.resolveAvatar("dev-signal", "developer").id, "dev-signal");
     assert.equal(av.effectiveAvatarId("team-halo", "team"), "team-halo");
   });
 
@@ -140,7 +145,26 @@ const PAST = "2026-01-24T10:00:00.000Z";
     const rm = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)", css.indexOf(".avp-aurora")));
     assert.ok(rm.includes(".avp-aurora") && rm.includes(".avp-orbit"), "animated patterns respect reduced motion");
     const api = read("app/api/profile/avatar/route.ts");
-    assert.ok(api.includes("identityTierForEntitlement") && api.includes("canUseAvatar"), "server re-validates tier before saving");
+    assert.ok(api.includes("resolveIdentityTier") && api.includes("canUseAvatar"), "server re-validates tier before saving");
+  });
+
+  await t("developer theme is visually distinct from Pro and Team", async () => {
+    const dev = tiers.MEMBERSHIP_TIERS.developer;
+    assert.ok(dev, "developer theme exists");
+    assert.equal(dev.label, "Developer");
+    const p = tiers.MEMBERSHIP_TIERS.pro;
+    const tm = tiers.MEMBERSHIP_TIERS.team;
+    for (const other of [p, tm]) {
+      assert.notEqual(dev.colors.c1, other.colors.c1);
+      assert.notEqual(dev.colors.c2, other.colors.c2);
+      assert.notEqual(dev.badgeBackground, other.badgeBackground);
+      assert.notEqual(dev.badgeForeground, other.badgeForeground);
+      assert.notEqual(dev.aura, other.aura);
+    }
+    assert.ok(tiers.isPaidIdentity("developer"), "developer counts as paid access");
+    assert.equal(tiers.isPaidIdentity("free"), false);
+    assert.equal(tiers.tierForPlan("pro_monthly"), "pro");
+    assert.equal(tiers.tierForPlan("developer"), null, "developer is never derived from a payment plan");
   });
 
   console.log(`\nAll ${passed} membership-identity checks passed.`);

@@ -13,9 +13,17 @@
  * Team has no self-serve entitlement in the backend yet. Its theme is
  * fully defined here so it lights up automatically the moment real Team
  * entitlements exist — the resolver below never invents one.
+ *
+ * Developer is a special trusted account (one verified email,
+ * meetspace16@gmail.com), NOT a purchasable plan: tierForPlan never
+ * returns it and no payment/subscription backs it. It is resolved
+ * server-side only (lib/membership/resolve.ts) as an entitlement
+ * override granting every implemented Free/Pro/Team capability,
+ * unlimited credits, and the developer avatar collection. It does not
+ * bypass RLS, ownership, or private chat/sharing authorization.
  */
 
-export type MembershipTierId = "pro" | "team";
+export type MembershipTierId = "pro" | "team" | "developer";
 export type IdentityTier = "free" | MembershipTierId;
 
 export interface TierTheme {
@@ -66,6 +74,22 @@ export const MEMBERSHIP_TIERS: Record<MembershipTierId, TierTheme> = {
     badgeForeground: "#FFE9B8",
     badgeBorder: "rgba(255, 233, 184, 0.45)",
   },
+  developer: {
+    id: "developer",
+    label: "Developer",
+    // Signal cyan → emerald → lime on deep petrol: deliberately outside
+    // the Pro (blue/violet/sky) and Team (gold/platinum/teal) families.
+    colors: { c1: "#22D3EE", c2: "#34D399", c3: "#A3E635" },
+    aura: "rgba(34, 211, 238, 0.5)",
+    spark: "#CCFBF1",
+    ringDurationS: 8,
+    auraDurationS: 5,
+    badgeFlowDurationS: 6,
+    badgeBackground:
+      "linear-gradient(110deg, #04211C 0%, #065F46 30%, #34D399 55%, #22D3EE 80%, #04211C 100%)",
+    badgeForeground: "#ECFDF5",
+    badgeBorder: "rgba(167, 243, 208, 0.45)",
+  },
 };
 
 /** Map a stored plan id to its identity tier (monthly/yearly share one). */
@@ -105,4 +129,9 @@ export function identityTierForEntitlement(
 
 export function tierTheme(tier: MembershipTierId): TierTheme {
   return MEMBERSHIP_TIERS[tier];
+}
+
+/** True for every identity that is not Free (paid tiers + Developer). */
+export function isPaidIdentity(tier: IdentityTier): boolean {
+  return tier !== "free";
 }

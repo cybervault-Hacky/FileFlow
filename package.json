@@ -13,7 +13,8 @@
     "test:payments": "tsc lib/payments/plans.ts lib/payments/types.ts lib/payments/config.ts lib/payments/razorpay.ts lib/payments/processor.ts --rootDir lib --outDir .test-build-payments --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-payments.cjs",
     "test:membership": "tsc lib/membership/tiers.ts lib/membership/avatars.ts --rootDir lib --outDir .test-build-membership --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-membership.cjs",
     "test:credits": "tsc lib/credits/pricing.ts --outDir .test-build-credits --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-credits.cjs",
-    "test:social": "node scripts/test-social.cjs"
+    "test:social": "node scripts/test-social.cjs",
+    "test:developer": "node scripts/test-developer.cjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

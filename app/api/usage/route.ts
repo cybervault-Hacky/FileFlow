@@ -10,6 +10,7 @@ import {
   type EntitlementLike,
 } from "@/lib/payments/plans";
 import { identityTierForEntitlement } from "@/lib/membership/tiers";
+import { isDeveloperUser } from "@/lib/membership/resolve";
 import { createCreditStore } from "@/lib/credits/store";
 
 /**
@@ -25,19 +26,23 @@ import { createCreditStore } from "@/lib/credits/store";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function resolveStatus(userId: string) {
+async function resolveStatus(userId: string, email?: string | null) {
   const admin = getSupabaseAdminClient();
   if (!admin) return null;
   const store = createSupabasePaymentStore(admin);
   const plans = getPlans();
   const entitlement = (await store.getEntitlement(userId)) as EntitlementLike | null;
   const plan = effectivePlan(entitlement, new Date());
+  // Developer override: special trusted account, resolved server-side
+  // from the verified email / developer_accounts table. No payment or
+  // subscription record is created or implied.
+  const isDeveloper = await isDeveloperUser(admin, userId, email);
   const used = await store.countUsageSince(userId, startOfUtcDay().toISOString());
   const status = usageStatus(plan, used, plans);
   // Credit balances (Free only; Pro/Team are unlimited and never charged).
   // Additive: legacy operation-count fields above stay for compatibility.
   let credits: unknown = undefined;
-  if (plan === "free") {
+  if (plan === "free" && !isDeveloper) {
     try {
       const cs = await createCreditStore(admin).status(userId);
       credits = {
@@ -56,7 +61,8 @@ async function resolveStatus(userId: string) {
       periodEnd: entitlement?.current_period_end ?? null,
       subscriptionMode: entitlement?.mode ?? null,
       entitlementStatus: entitlement?.status ?? null,
-      identityTier: identityTierForEntitlement(entitlement),
+      identityTier: isDeveloper ? "developer" : identityTierForEntitlement(entitlement),
+      ...(isDeveloper ? { dailyLimit: null, remaining: null, exhausted: false } : {}),
       paymentsMode: getPaymentConfig().mode,
       ...(credits ? { credits } : {}),
       resetAt: resetAt.toISOString(),
@@ -73,7 +79,7 @@ export async function GET() {
   if (!userData.user) {
     return NextResponse.json({ code: "unauthorized", message: "Please sign in." }, { status: 401 });
   }
-  const resolved = await resolveStatus(userData.user.id).catch(() => null);
+  const resolved = await resolveStatus(userData.user.id, userData.user.email).catch(() => null);
   if (!resolved) {
     return NextResponse.json({ code: "usage_not_configured", plan: "free", dailyLimit: null, usedToday: 0, remaining: null, exhausted: false }, { status: 503 });
   }
@@ -97,7 +103,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ code: "invalid_request", message: "Missing tool type." }, { status: 400 });
   }
 
-  const resolved = await resolveStatus(user.id).catch(() => null);
+  const resolved = await resolveStatus(user.id, user.email).catch(() => null);
   if (!resolved) {
     return NextResponse.json({ code: "usage_not_configured" }, { status: 503 });
   }

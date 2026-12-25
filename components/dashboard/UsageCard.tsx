@@ -45,7 +45,10 @@ export default function UsageCard() {
       setStatus(next);
       setState("ready");
       // Credit balances are additive — failure keeps the legacy ops view.
-      fetchCreditStatus().then((c) => { if (c) setCredits(c); }).catch(() => null);
+      // Developer is unlimited with no ledger activity to show.
+      if (next.identityTier !== "developer") {
+        fetchCreditStatus().then((c) => { if (c) setCredits(c); }).catch(() => null);
+      }
     } else {
       setState("error");
     }
@@ -86,7 +89,7 @@ export default function UsageCard() {
         </div>
         {user && status && state === "ready" && (
           <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            {status.plan === "free" ? (
+            {status.plan === "free" && status.identityTier !== "developer" ? (
               <span style={{ ...chip, background: "var(--bg-soft)", color: "var(--ink-2)" }}>
                 {planLabel(status)}
               </span>
@@ -163,15 +166,20 @@ export default function UsageCard() {
             </>
           ) : (
             <p style={{ fontSize: 14.5, color: "var(--ink-2)", lineHeight: 1.65 }}>
-              <strong style={{ fontWeight: 700 }}>Unlimited conversions</strong> on your Pro plan.
-              {status.usedToday > 0 && <> ({status.usedToday} used today.)</>}
-              {status.periodEnd && (
-                <> Active until <strong style={{ fontWeight: 650 }}>{new Date(status.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</strong>.</>
+              {status.identityTier === "developer" ? (
+                <><strong style={{ fontWeight: 700 }}>Unlimited everything</strong> with Developer access — credits are never deducted.
+                {status.usedToday > 0 && <> ({status.usedToday} operations today.)</>}</>
+              ) : (
+                <><strong style={{ fontWeight: 700 }}>Unlimited conversions</strong> on your Pro plan.
+                {status.usedToday > 0 && <> ({status.usedToday} used today.)</>}
+                {status.periodEnd && (
+                  <> Active until <strong style={{ fontWeight: 650 }}>{new Date(status.periodEnd).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" })}</strong>.</>
+                )}</>
               )}
             </p>
           )}
 
-          {status.plan === "free" && (
+          {status.plan === "free" && status.identityTier !== "developer" && (
             <button onClick={() => setCheckoutOpen(true)} className="btn btn-blue" style={{ marginTop: 18, padding: "12px 20px", fontSize: 14 }}>
               <Sparkles size={16} /> Upgrade to Pro
             </button>
