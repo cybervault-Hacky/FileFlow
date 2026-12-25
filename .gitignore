@@ -17,3 +17,4 @@ next-env.d.ts
 .test-build-admin/
 .test-build-expansion/
 .test-build-phaseb/
+.test-build-phasec/
