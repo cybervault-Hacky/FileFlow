@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
+import ReferralCard from "@/components/dashboard/ReferralCard";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import { useMembership } from "@/components/membership/useMembership";
 import AnimatedNumber from "@/components/animations/AnimatedNumber";
@@ -328,6 +329,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
 
       {/* plan & usage (server-authoritative counts) */}
       <UsageCard />
+      <ReferralCard />
 
       {/* tools */}
       <section id="tools" style={{ marginTop: 48, scrollMarginTop: 90 }} aria-label="Tools">

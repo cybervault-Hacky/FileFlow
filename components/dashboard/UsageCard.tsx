@@ -5,8 +5,16 @@ import { useCallback, useEffect, useState } from "react";
 import { Gauge, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsageStatus, type UsageStatusInfo } from "@/lib/usage/client";
+import { fetchCreditStatus, type CreditStatusInfo } from "@/lib/credits/client";
 import CheckoutModal from "@/components/payments/CheckoutModal";
 import MembershipBadge from "@/components/membership/MembershipBadge";
+
+function txLabel(tx: CreditStatusInfo["recentTransactions"][number]): string {
+  if (tx.reason === "referral_reward") return `+${tx.delta} bonus credits · referral reward`;
+  if (tx.reason === "consume") return `${tx.delta} credits · ${tx.tool_type ?? "operation"} (${tx.bucket})`;
+  if (tx.reason === "release") return `Reservation released · no charge (${tx.bucket})`;
+  return `Credits reserved (${tx.bucket})`;
+}
 
 function planLabel(s: UsageStatusInfo): string {
   if (s.plan === "pro_monthly") return "Pro Monthly";
@@ -19,13 +27,14 @@ const chip: React.CSSProperties = {
 };
 
 /**
- * Dashboard plan & usage card. The server (/api/usage) is the source of
- * truth for plan, counts and remaining quota. Guests see a sign-in
+ * Dashboard plan & usage card. The server (/api/usage + /api/credits) is
+ * the source of truth for plan, credit balances and recent transactions. Guests see a sign-in
  * prompt; API failures show an honest retry state instead of fake numbers.
  */
 export default function UsageCard() {
   const { user, configured } = useAuth();
   const [status, setStatus] = useState<UsageStatusInfo | null>(null);
+  const [credits, setCredits] = useState<CreditStatusInfo | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
@@ -35,6 +44,8 @@ export default function UsageCard() {
     if (next) {
       setStatus(next);
       setState("ready");
+      // Credit balances are additive — failure keeps the legacy ops view.
+      fetchCreditStatus().then((c) => { if (c) setCredits(c); }).catch(() => null);
     } else {
       setState("error");
     }
@@ -43,6 +54,15 @@ export default function UsageCard() {
   useEffect(() => {
     if (user) void load();
   }, [user, load]);
+
+  const creditsExhausted = credits
+    ? credits.dailyRemaining + credits.bonusBalance <= 0
+    : (status?.exhausted ?? false);
+  const dailyPct = credits && credits.dailyGranted
+    ? Math.min(100, ((credits.dailyGranted - credits.dailyRemaining) / credits.dailyGranted) * 100)
+    : status?.dailyLimit
+      ? Math.min(100, (status.usedToday / status.dailyLimit) * 100)
+      : 0;
 
   if (!configured) return null;
 
@@ -110,22 +130,35 @@ export default function UsageCard() {
             <>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
                 <p style={{ fontSize: 14.5, color: "var(--ink-2)" }}>
-                  <strong style={{ fontWeight: 700 }}>{status.usedToday} of {status.dailyLimit}</strong> free conversions used today
-                  {status.remaining !== null && (
+                  {credits ? (<><strong style={{ fontWeight: 700 }}>{credits.dailyRemaining} daily credits left</strong> of {credits.dailyGranted} · {credits.bonusBalance} bonus credits</>) : (<><strong style={{ fontWeight: 700 }}>{status.usedToday} of {status.dailyLimit}</strong> free conversions used today</>)}
+                  {!credits && status.remaining !== null && (
                     <> · <span style={{ color: status.exhausted ? "#b3261e" : "#0b6e4c", fontWeight: 650 }}>{status.remaining} left</span></>
                   )}
                 </p>
                 <p style={{ fontSize: 12.5, color: "var(--faint)" }}>
-                  Resets {new Date(status.resetAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} (UTC)
+                  Daily credits reset {new Date(credits?.nextResetAt ?? status.resetAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} (UTC)
                 </p>
               </div>
               <div aria-hidden style={{ marginTop: 12, height: 8, borderRadius: 999, background: "var(--bg-soft)", overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${Math.min(100, status.dailyLimit ? (status.usedToday / status.dailyLimit) * 100 : 0)}%`, background: status.exhausted ? "#b3261e" : "var(--blue)", borderRadius: 999, transition: "width .5s var(--ease-out)" }} />
+                <div style={{ height: "100%", width: `${dailyPct}%`, background: creditsExhausted ? "#b3261e" : "var(--blue)", borderRadius: 999, transition: "width .5s var(--ease-out)" }} />
               </div>
-              {status.exhausted && (
+              {creditsExhausted && (
                 <p role="status" style={{ marginTop: 12, fontSize: 13.5, color: "#b3261e", fontWeight: 600 }}>
-                  Today’s free limit is reached. Upgrade to Pro for unlimited conversions, or come back tomorrow.
+                  Today’s free credits are used up. Daily credits refresh at midnight UTC — or upgrade to Pro for unlimited conversions.
                 </p>
+              )}
+              {credits && credits.recentTransactions.length > 0 && (
+                <div style={{ marginTop: 16 }}>
+                  <p style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--muted)" }}>Recent credit activity</p>
+                  <ul style={{ marginTop: 8, display: "grid", gap: 5, listStyle: "none", padding: 0 }}>
+                    {credits.recentTransactions.slice(0, 5).map((tx) => (
+                      <li key={tx.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontSize: 13, color: "var(--muted)", flexWrap: "wrap" }}>
+                        <span>{txLabel(tx)}</span>
+                        <span>{new Date(tx.created_at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </>
           ) : (

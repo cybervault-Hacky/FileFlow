@@ -22,7 +22,8 @@ interface AuthContextValue {
     email: string,
     password: string,
     displayName: string,
-    redirectNext?: string | null
+    redirectNext?: string | null,
+    referralCode?: string | null
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   signInWithGoogle: (next?: string | null) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -116,6 +117,28 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (user) await loadProfile(user);
   }, [user, loadProfile]);
 
+  /* Referral attribution: once per signed-in user, send the code captured
+     at signup (user metadata, or localStorage for OAuth flows where the
+     code never reached Supabase metadata) to the server, which validates
+     it. Failures are silent — attribution is best-effort at this layer and
+     the server stays authoritative (idempotent, self-referral rejected). */
+  const attributedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || !profile || attributedFor.current === user.id) return;
+    const metaCode = (user.user_metadata as { referral_code?: unknown } | undefined)?.referral_code;
+    let stored: string | null = null;
+    try { stored = window.localStorage.getItem("ff:referral_code"); } catch { stored = null; }
+    const code = (typeof metaCode === "string" && metaCode.trim()) || stored;
+    if (!code) return;
+    attributedFor.current = user.id;
+    void fetch("/api/referrals/attribute", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    }).catch(() => null);
+  }, [user, profile]);
+
   const signIn = useCallback(async (email: string, password: string) => {
     const client = getSupabaseBrowserClient();
     if (!client) return { error: "Authentication isn’t configured." };
@@ -123,7 +146,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null };
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, displayName: string, redirectNext?: string | null) => {
+  const signUp = useCallback(async (email: string, password: string, displayName: string, redirectNext?: string | null, referralCode?: string | null) => {
     const client = getSupabaseBrowserClient();
     if (!client) return { error: "Authentication isn’t configured.", needsConfirmation: false };
     const dest = postLoginPath(redirectNext);
@@ -131,7 +154,10 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       email,
       password,
       options: {
-        data: { display_name: displayName.trim() || undefined },
+        data: {
+          display_name: displayName.trim() || undefined,
+          referral_code: referralCode?.trim() ? referralCode.trim().toUpperCase() : undefined,
+        },
         emailRedirectTo: `${window.location.origin}/login${dest !== "/app" ? `?next=${encodeURIComponent(dest)}` : ""}`,
       },
     });

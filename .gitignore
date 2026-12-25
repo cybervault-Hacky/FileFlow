@@ -12,3 +12,4 @@ next-env.d.ts
 .test-build-pdf/
 .test-build-payments/
 .test-build-membership/
+.test-build-credits/

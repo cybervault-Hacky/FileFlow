@@ -1,6 +1,10 @@
 export interface Profile {
   id: string;
   display_name: string | null;
+  /** Public unique handle (friends/discovery). Null on legacy rows. */
+  username?: string | null;
+  referral_code?: string | null;
+  avatar_id?: string | null;
   created_at: string;
   updated_at: string;
 }

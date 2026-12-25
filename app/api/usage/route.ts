@@ -10,6 +10,7 @@ import {
   type EntitlementLike,
 } from "@/lib/payments/plans";
 import { identityTierForEntitlement } from "@/lib/membership/tiers";
+import { createCreditStore } from "@/lib/credits/store";
 
 /**
  * Usage API — the server is the source of truth for plan + counts.
@@ -33,6 +34,20 @@ async function resolveStatus(userId: string) {
   const plan = effectivePlan(entitlement, new Date());
   const used = await store.countUsageSince(userId, startOfUtcDay().toISOString());
   const status = usageStatus(plan, used, plans);
+  // Credit balances (Free only; Pro/Team are unlimited and never charged).
+  // Additive: legacy operation-count fields above stay for compatibility.
+  let credits: unknown = undefined;
+  if (plan === "free") {
+    try {
+      const cs = await createCreditStore(admin).status(userId);
+      credits = {
+        dailyGranted: cs.daily_granted,
+        dailyRemaining: cs.daily_remaining,
+        bonusBalance: cs.bonus_balance,
+        nextResetAt: cs.next_reset_at,
+      };
+    } catch { credits = undefined; }
+  }
   const resetAt = new Date(startOfUtcDay().getTime() + 24 * 60 * 60 * 1000);
   return {
     store,
@@ -43,6 +58,7 @@ async function resolveStatus(userId: string) {
       entitlementStatus: entitlement?.status ?? null,
       identityTier: identityTierForEntitlement(entitlement),
       paymentsMode: getPaymentConfig().mode,
+      ...(credits ? { credits } : {}),
       resetAt: resetAt.toISOString(),
     },
   };
