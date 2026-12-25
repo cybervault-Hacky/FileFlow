@@ -127,6 +127,80 @@ img, svg { display: block; }
   .app-shell { flex-direction: column !important; align-items: stretch !important; }
 }
 
+/* ---------- Phase 5 premium enhancements (additive, subtle) ---------- */
+
+/* Border beam — technique adapted from Magic UI `BorderBeam` (MIT):
+   a slow conic beam travelling the element's border via a masked
+   pseudo-element. Pure CSS (no JS ticker); colour adapted to FileFlow's
+   blue/violet. Falls back to the element's own static border where
+   @property is unsupported. */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes beam-rotate { to { --beam-angle: 360deg; } }
+.border-beam { position: relative; }
+.border-beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    rgba(126, 162, 255, .95) 55deg,
+    transparent 125deg,
+    transparent 185deg,
+    rgba(142, 78, 198, .6) 245deg,
+    transparent 305deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: beam-rotate 7s linear infinite;
+  pointer-events: none;
+}
+
+/* Shimmer sweep — technique adapted from Magic UI `ShimmerButton` (MIT),
+   calmed down for FileFlow: no looping sparkle, just a single soft sheen
+   that sweeps across the button on hover. */
+.btn-shimmer { position: relative; overflow: hidden; }
+.btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .38) 50%, transparent 58%);
+  transform: translateX(-130%);
+  transition: transform .9s var(--ease-out);
+}
+.btn-shimmer:hover::after { transform: translateX(130%); }
+
+/* Card spotlight — pointer-tracked radial glow set via CSS variables from a
+   mousemove handler (no React state). Technique follows Motion Primitives
+   `Spotlight` (MIT) / Aceternity spotlight pattern, reduced to a cheap
+   background layer. Children lift above the glow; hidden on touch. */
+.spotlight-card { position: relative; }
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .45s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(36, 91, 255, .10), transparent 65%);
+}
+.spotlight-card:hover::before { opacity: 1; }
+.spotlight-card > * { position: relative; z-index: 1; }
+@media (hover: none) {
+  .spotlight-card::before { display: none; }
+}
+
 /* hide scrollbars on chip rails */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
@@ -134,6 +208,8 @@ img, svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .marquee-track { animation: none; }
+  .border-beam::after { animation: none; }
+  .btn-shimmer::after { display: none; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

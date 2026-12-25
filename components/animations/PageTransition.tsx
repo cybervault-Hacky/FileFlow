@@ -1,5 +1,6 @@
 "use client";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -11,7 +12,7 @@ import { useEffect, useState, type ReactNode } from "react";
  *  shortened so navigation to the dashboard never feels blocked. */
 export default function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const [vh, setVh] = useState(900);
 
   useEffect(() => {
@@ -19,7 +20,7 @@ export default function PageTransition({ children }: { children: ReactNode }) {
     set();
     window.addEventListener("resize", set);
     return () => window.removeEventListener("resize", set);
-  }, []);
+ }, []);
 
   if (reduce) return <>{children}</>;
 

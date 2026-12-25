@@ -18,6 +18,7 @@ import {
   Upload,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
+import AnimatedNumber from "@/components/animations/AnimatedNumber";
 import { TOOLS, formatBytes, type ToolSlug } from "@/lib/tools";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -191,7 +192,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
               fontWeight: 700,
             }}
           >
-            AR
+            {initialsFor(displayName)}
           </span>
           <a href="#upload" className="btn btn-dark" style={{ padding: "13px 20px", fontSize: 14 }}>
             <Upload size={16} /> Upload
@@ -241,12 +242,21 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
                   borderRadius: 999,
                   fontSize: 13.5,
                   fontWeight: 600,
-                  background: filter === f ? "var(--ink)" : "transparent",
+                  background: "transparent",
                   color: filter === f ? "#fff" : "var(--ink-2)",
-                  transition: "background .25s, color .25s",
+                  transition: "color .25s",
+                  position: "relative",
                 }}
               >
-                {f}
+                {filter === f && (
+                  <motion.span
+                    layoutId="dash-filter-pill"
+                    aria-hidden
+                    style={{ position: "absolute", inset: 0, borderRadius: 999, background: "var(--ink)" }}
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span style={{ position: "relative", zIndex: 1 }}>{f}</span>
               </button>
             ))}
           </div>
@@ -270,6 +280,12 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
               <motion.div variants={item} key={tool.slug}>
                 <Link
                   href={`/app/tools/${tool.slug}`}
+                  className="spotlight-card"
+                  onMouseMove={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+                    e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+                  }}
                   style={{
                     display: "block",
                     height: "100%",
@@ -341,7 +357,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             Recent activity
             {user && rows.length > 0 && (
               <span style={{ fontSize: 13, fontWeight: 600, color: "var(--faint)", marginLeft: 12, letterSpacing: 0 }}>
-                {rows.length} file{rows.length === 1 ? "" : "s"}
+                <AnimatedNumber value={rows.length} /> file{rows.length === 1 ? "" : "s"}
               </span>
             )}
           </h2>

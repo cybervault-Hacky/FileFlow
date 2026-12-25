@@ -1,5 +1,6 @@
 "use client";
-import { motion, useMotionValue, useSpring, useTransform, useReducedMotion } from "framer-motion";
+import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
 import { useRef, type ReactNode, type MouseEvent } from "react";
 
 /** Selective distorted-glass treatment.
@@ -21,7 +22,7 @@ export default function DistortedGlass({
   style?: React.CSSProperties;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
   const sx = useSpring(mx, { stiffness: 120, damping: 16 });
@@ -35,7 +36,7 @@ export default function DistortedGlass({
     const r = ref.current.getBoundingClientRect();
     mx.set((e.clientX - r.left) / r.width);
     my.set((e.clientY - r.top) / r.height);
-  };
+ };
 
   return (
     <motion.div
@@ -45,7 +46,7 @@ export default function DistortedGlass({
       onMouseLeave={() => {
         mx.set(0.5);
         my.set(0.5);
-      }}
+     }}
       style={{
         ...style,
         rotateX,
@@ -62,7 +63,7 @@ export default function DistortedGlass({
         border: "1px solid rgba(255,255,255,.65)",
         boxShadow:
           "inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1px 0 rgba(255,255,255,.25), 0 24px 48px -20px rgba(17,19,24,.35)",
-      }}
+     }}
     >
       {/* refracted sheen sweep */}
       <motion.span
@@ -77,7 +78,7 @@ export default function DistortedGlass({
             "linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent)",
           transform: "skewX(-18deg)",
           pointerEvents: "none",
-        }}
+       }}
       />
       <span style={{ position: "relative", zIndex: 1, display: "block" }}>{children}</span>
     </motion.div>

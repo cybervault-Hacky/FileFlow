@@ -1,5 +1,6 @@
 "use client";
-import { motion, useMotionValue, useSpring, useReducedMotion } from "framer-motion";
+import { motion, useMotionValue, useSpring } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
 import { useRef, type ReactNode, type MouseEvent } from "react";
 
 /** Magnetic hover wrapper.
@@ -17,7 +18,7 @@ export default function Magnetic({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const sx = useSpring(x, { stiffness: 160, damping: 14, mass: 0.35 });
@@ -28,11 +29,11 @@ export default function Magnetic({
     const { left, top, width, height } = ref.current.getBoundingClientRect();
     x.set((e.clientX - (left + width / 2)) * strength);
     y.set((e.clientY - (top + height / 2)) * strength);
-  };
+ };
   const onLeave = () => {
     x.set(0);
     y.set(0);
-  };
+ };
 
   return (
     <motion.div

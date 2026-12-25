@@ -1,5 +1,6 @@
 "use client";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
 import type { ReactNode } from "react";
 
 /** Masked line-by-line headline reveal.
@@ -16,7 +17,7 @@ export default function TextReveal({
   stagger?: number;
   className?: string;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   return (
     <span className={className} style={{ display: "block" }}>
       {lines.map((line, i) => (
@@ -28,7 +29,7 @@ export default function TextReveal({
               duration: 1.05,
               delay: delay + i * stagger,
               ease: [0.33, 1, 0.68, 1],
-            }}
+           }}
           >
             {line}
           </motion.span>

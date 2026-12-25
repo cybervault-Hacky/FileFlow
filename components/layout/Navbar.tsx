@@ -1,5 +1,6 @@
 "use client";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useReducedMotionSafe } from "../animations/useReducedMotionSafe";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
@@ -31,12 +32,12 @@ const slide = {
     x: 0,
     opacity: 1,
     transition: { duration: 0.65, ease: [0.76, 0, 0.24, 1] as const, delay: 0.08 * i },
-  }),
+ }),
   exit: (i: number) => ({
     x: 70,
     opacity: 0,
     transition: { duration: 0.45, ease: [0.76, 0, 0.24, 1] as const, delay: 0.05 * i },
-  }),
+ }),
 };
 
 function CurveEdge() {
@@ -46,20 +47,20 @@ function CurveEdge() {
     set();
     window.addEventListener("resize", set);
     return () => window.removeEventListener("resize", set);
-  }, []);
+ }, []);
   const curve = {
     initial: {
       d: `M100 0 L200 0 L200 ${h} L100 ${h} Q-80 ${h / 2} 100 0`,
-    },
+   },
     enter: {
       d: `M100 0 L200 0 L200 ${h} L100 ${h} Q100 ${h / 2} 100 0`,
       transition: { duration: 0.9, ease: [0.76, 0, 0.24, 1] as const },
-    },
+   },
     exit: {
       d: `M100 0 L200 0 L200 ${h} L100 ${h} Q-80 ${h / 2} 100 0`,
       transition: { duration: 0.7, ease: [0.76, 0, 0.24, 1] as const },
-    },
-  };
+   },
+ };
   return (
     <svg viewBox={`0 0 200 ${h}`} preserveAspectRatio="none" aria-hidden
       style={{ position: "absolute", left: -100, top: 0, height: "100%", width: 200, fill: "#111318" }}>
@@ -71,21 +72,21 @@ function CurveEdge() {
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
 
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 24);
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
-  }, []);
+ }, []);
 
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
     return () => {
       document.body.style.overflow = "";
-    };
-  }, [open]);
+   };
+ }, [open]);
 
   return (
     <>
@@ -101,7 +102,7 @@ export default function Navbar() {
           WebkitBackdropFilter: scrolled ? "blur(14px)" : "none",
           borderBottom: scrolled ? "1px solid var(--line)" : "1px solid transparent",
           transition: "background .35s, border-color .35s",
-        }}
+       }}
       >
         <div
           className="wrap"
@@ -123,15 +124,15 @@ export default function Navbar() {
                   borderRadius: 999,
                   color: "var(--ink-2)",
                   transition: "background .25s, color .25s",
-                }}
+               }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.background = "rgba(17,19,24,.06)";
                   e.currentTarget.style.color = "var(--ink)";
-                }}
+               }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.background = "transparent";
                   e.currentTarget.style.color = "var(--ink-2)";
-                }}
+               }}
               >
                 {l.label}
               </Link>
@@ -168,7 +169,7 @@ export default function Navbar() {
                 justifyContent: "center",
                 flexDirection: "column",
                 gap: 5,
-              }}
+             }}
               id="burgerBtn"
             >
               <span style={{ width: 18, height: 2, background: "#fff", borderRadius: 2 }} />
@@ -195,7 +196,7 @@ export default function Navbar() {
               background: "#111318",
               color: "#fff",
               zIndex: 99,
-            }}
+           }}
           >
             <CurveEdge />
             <div style={{ padding: "110px 40px 40px", position: "relative" }}>

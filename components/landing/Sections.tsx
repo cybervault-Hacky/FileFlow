@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowUpRight, Check, Minus, Plus, ShieldCheck, Zap, LayoutGrid } from "lucide-react";
 import Reveal from "../animations/Reveal";
+import BlurReveal from "../animations/BlurReveal";
 import Magnetic from "../animations/Magnetic";
 
 /* ---------------- How it works ---------------- */
@@ -41,7 +42,9 @@ export function HowItWorks() {
             className="font-display"
             style={{ fontSize: "clamp(36px,4.6vw,58px)", fontWeight: 730, letterSpacing: "-0.04em", marginTop: 18, lineHeight: 1.04 }}
           >
-            Three steps, <span className="font-serif-i" style={{ color: "var(--blue)" }}>thirty</span> seconds.
+            <BlurReveal>
+              Three steps, <span className="font-serif-i" style={{ color: "var(--blue)" }}>thirty</span> seconds.
+            </BlurReveal>
           </h2>
         </Reveal>
 
@@ -138,8 +141,10 @@ export function WhyAndFormats() {
                 className="font-display"
                 style={{ fontSize: "clamp(34px,4.4vw,54px)", fontWeight: 730, letterSpacing: "-0.04em", lineHeight: 1.05, marginTop: 18 }}
               >
-                Built like a tool,<br />
-                <span className="font-serif-i" style={{ color: "#7ea2ff" }}>finished</span> like a product.
+                <BlurReveal>
+                  Built like a tool,<br />
+                  <span className="font-serif-i" style={{ color: "#7ea2ff" }}>finished</span> like a product.
+                </BlurReveal>
               </h2>
               <Link href="/app" className="btn btn-blue" style={{ marginTop: 30 }}>
                 See the dashboard <ArrowUpRight size={17} />
@@ -265,7 +270,9 @@ export function Pricing() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 24, flexWrap: "wrap", marginTop: 18 }}>
           <Reveal delay={0.08}>
             <h2 className="font-display" style={{ fontSize: "clamp(36px,4.6vw,58px)", fontWeight: 730, letterSpacing: "-0.04em", lineHeight: 1.04 }}>
-              Simple pricing,<br />no <span className="font-serif-i" style={{ color: "var(--blue)" }}>surprises</span>.
+              <BlurReveal>
+                Simple pricing,<br />no <span className="font-serif-i" style={{ color: "var(--blue)" }}>surprises</span>.
+              </BlurReveal>
             </h2>
           </Reveal>
           <Reveal delay={0.16}>
@@ -279,6 +286,7 @@ export function Pricing() {
           {PLANS.map((p, i) => (
             <Reveal key={p.name} delay={i * 0.1}>
               <article
+                className={p.highlight ? "border-beam" : undefined}
                 style={{
                   height: "100%",
                   background: p.highlight ? "var(--ink)" : "var(--surface)",
@@ -356,7 +364,9 @@ export function Faq() {
           <div>
             <p className="eyebrow">Questions</p>
             <h2 className="font-display" style={{ fontSize: "clamp(34px,4.2vw,52px)", fontWeight: 730, letterSpacing: "-0.04em", lineHeight: 1.05, marginTop: 18 }}>
-              Asked, <span className="font-serif-i" style={{ color: "var(--blue)" }}>answered</span>.
+              <BlurReveal>
+                Asked, <span className="font-serif-i" style={{ color: "var(--blue)" }}>answered</span>.
+              </BlurReveal>
             </h2>
           </div>
         </Reveal>
@@ -422,6 +432,7 @@ export function FinalCta() {
       <div className="wrap">
         <Reveal>
           <div
+            className="border-beam"
             style={{
               background: "var(--blue)",
               borderRadius: 32,

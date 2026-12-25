@@ -16,6 +16,23 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
     let rafId = 0;
     let mounted = true;
 
+    // Registered synchronously so cleanup always removes it (the previous
+    // version returned this cleanup from inside the async import, where
+    // React could never call it). Behaviour unchanged: lerp, anchor offset
+    // and duration are exactly as before.
+    const onClick = (e: globalThis.MouseEvent) => {
+      const a = (e.target as HTMLElement).closest('a[href^="#"]');
+      if (!a) return;
+      const id = a.getAttribute("href");
+      if (!id || id === "#") return;
+      const target = document.querySelector(id);
+      if (target) {
+        e.preventDefault();
+        lenis?.scrollTo(target as Element, { offset: -84, duration: 1.4 });
+      }
+    };
+    document.addEventListener("click", onClick);
+
     (async () => {
       const { default: Lenis } = await import("lenis");
       if (!mounted) return;
@@ -25,24 +42,11 @@ export default function SmoothScroll({ children }: { children: ReactNode }) {
         rafId = requestAnimationFrame(raf);
       };
       rafId = requestAnimationFrame(raf);
-
-      const onClick = (e: globalThis.MouseEvent) => {
-        const a = (e.target as HTMLElement).closest('a[href^="#"]');
-        if (!a) return;
-        const id = a.getAttribute("href");
-        if (!id || id === "#") return;
-        const target = document.querySelector(id);
-        if (target) {
-          e.preventDefault();
-          lenis?.scrollTo(target as Element, { offset: -84, duration: 1.4 });
-        }
-      };
-      document.addEventListener("click", onClick);
-      return () => document.removeEventListener("click", onClick);
     })();
 
     return () => {
       mounted = false;
+      document.removeEventListener("click", onClick);
       cancelAnimationFrame(rafId);
       lenis?.destroy();
     };

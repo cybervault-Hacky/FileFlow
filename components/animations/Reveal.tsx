@@ -1,5 +1,6 @@
 "use client";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useReducedMotionSafe } from "./useReducedMotionSafe";
 import type { ReactNode } from "react";
 
 /** Scroll-triggered entrance. Technique adapted from awwwards-landing-page
@@ -17,7 +18,7 @@ export default function Reveal({
   className?: string;
   once?: boolean;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   return (
     <motion.div
       className={className}

@@ -1,5 +1,6 @@
 "use client";
-import type { ReactNode } from "react";
+import { motion } from "framer-motion";
+import { useId, type ReactNode } from "react";
 
 /** Shared workspace controls (extracted from ToolWorkspace, unchanged visuals). */
 export function Segmented({
@@ -13,6 +14,7 @@ export function Segmented({
   onChange: (v: string) => void;
   label: string;
 }) {
+  const pillId = useId();
   return (
     <div role="radiogroup" aria-label={label} style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
       {options.map((o) => (
@@ -27,12 +29,21 @@ export function Segmented({
             fontSize: 13.5,
             fontWeight: 620,
             border: `1px solid ${value === o ? "var(--ink)" : "var(--line-2)"}`,
-            background: value === o ? "var(--ink)" : "var(--surface)",
+            background: "var(--surface)",
             color: value === o ? "#fff" : "var(--ink-2)",
-            transition: "background .25s, color .25s, border-color .25s",
+            transition: "color .25s, border-color .25s",
+            position: "relative",
           }}
         >
-          {o}
+          {value === o && (
+            <motion.span
+              layoutId={`seg-pill-${pillId}`}
+              aria-hidden
+              style={{ position: "absolute", inset: 0, borderRadius: 999, background: "var(--ink)" }}
+              transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            />
+          )}
+          <span style={{ position: "relative", zIndex: 1 }}>{o}</span>
         </button>
       ))}
     </div>

@@ -1,11 +1,13 @@
 "use client";
-import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useReducedMotionSafe } from "../animations/useReducedMotionSafe";
 import Link from "next/link";
 import { useRef } from "react";
 import { ArrowDown, ArrowUpRight, FileImage, FileText, Minimize2, RefreshCw } from "lucide-react";
 import TextReveal from "../animations/TextReveal";
 import Magnetic from "../animations/Magnetic";
 import DistortedGlass from "../animations/DistortedGlass";
+import Spotlight from "../animations/Spotlight";
 import UploadZone from "./UploadZone";
 
 const CHIPS = [
@@ -16,7 +18,7 @@ const CHIPS = [
 
 export default function Hero() {
   const ref = useRef<HTMLElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
   const bigY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : 120]);
   const cardY = useTransform(scrollYProgress, [0, 1], [0, reduce ? 0 : -50]);
@@ -40,7 +42,7 @@ export default function Hero() {
           height: 620,
           borderRadius: "50%",
           background: "radial-gradient(circle, rgba(36,91,255,.16), transparent 65%)",
-        }}
+       }}
       />
       <motion.div
         aria-hidden
@@ -58,10 +60,13 @@ export default function Hero() {
           WebkitTextStroke: "1.5px rgba(17,19,24,.10)",
           userSelect: "none",
           pointerEvents: "none",
-        }}
+       }}
       >
         FLOW
       </motion.div>
+
+      {/* ambient spotlight — additive layer between backdrop and content */}
+      <Spotlight />
 
       <div className="wrap" style={{ position: "relative" }}>
         <div
@@ -70,7 +75,7 @@ export default function Hero() {
             gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))",
             gap: "clamp(36px,5vw,72px)",
             alignItems: "center",
-          }}
+         }}
         >
           {/* left — editorial headline */}
           <motion.div style={{ opacity: fade }}>
@@ -90,7 +95,7 @@ export default function Hero() {
                 fontWeight: 750,
                 letterSpacing: "-0.045em",
                 marginTop: 22,
-              }}
+             }}
             >
               <TextReveal
                 delay={0.25}
@@ -116,7 +121,7 @@ export default function Hero() {
                 color: "var(--ink-2)",
                 maxWidth: 460,
                 marginTop: 26,
-              }}
+             }}
             >
               Convert, compress and organize your files — effortlessly.
             </motion.p>
@@ -127,7 +132,7 @@ export default function Hero() {
               style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 32 }}
             >
               <Magnetic>
-                <a href="#upload" className="btn btn-blue">
+                <a href="#upload" className="btn btn-blue btn-shimmer">
                   Start with a file <ArrowDown size={17} />
                 </a>
               </Magnetic>
@@ -172,7 +177,7 @@ export default function Hero() {
                     padding: "9px 15px 9px 10px",
                     fontSize: 13,
                     fontWeight: 650,
-                  }}
+                 }}
                 >
                   <span
                     style={{
@@ -184,14 +189,14 @@ export default function Hero() {
                       display: "inline-flex",
                       alignItems: "center",
                       justifyContent: "center",
-                    }}
+                   }}
                   >
                     <Icon size={13} />
                   </span>
                   {c.label}
                 </motion.div>
               );
-            })}
+           })}
 
             <div
               style={{
@@ -202,7 +207,7 @@ export default function Hero() {
                 padding: 22,
                 position: "relative",
                 zIndex: 2,
-              }}
+             }}
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
                 <p style={{ fontWeight: 650, fontSize: 15, display: "flex", gap: 8, alignItems: "center" }}>

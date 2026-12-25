@@ -1,5 +1,6 @@
 "use client";
-import { motion, useScroll, useTransform, useReducedMotion, type MotionValue } from "framer-motion";
+import { motion, useScroll, useTransform, type MotionValue } from "framer-motion";
+import { useReducedMotionSafe } from "../animations/useReducedMotionSafe";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, RefreshCw, Minimize2, Scaling, Layers, Scissors, FolderSync } from "lucide-react";
@@ -60,13 +61,13 @@ function ShowcaseCard({
           overflow: "hidden",
           boxShadow: "0 30px 60px -30px rgba(17,19,24,.30)",
           transformOrigin: "top",
-        }}
+       }}
       >
         <div
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))",
-          }}
+         }}
         >
           <div style={{ padding: "clamp(28px,4vw,48px)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -79,7 +80,7 @@ function ShowcaseCard({
                   border: "1px solid var(--line)",
                   borderRadius: 999,
                   padding: "5px 11px",
-                }}
+               }}
               >
                 {String(i + 1).padStart(2, "0")} — {tool.category}
               </span>
@@ -104,7 +105,7 @@ function ShowcaseCard({
                 fontWeight: 650,
                 fontSize: 15,
                 color: "var(--blue)",
-              }}
+             }}
             >
               Open workspace
               <span
@@ -116,7 +117,7 @@ function ShowcaseCard({
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
-                }}
+               }}
               >
                 <ArrowUpRight size={16} />
               </span>
@@ -132,7 +133,7 @@ function ShowcaseCard({
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-            }}
+           }}
           >
             <motion.div style={{ scale: imageScale, textAlign: "center" }}>
               <span
@@ -147,7 +148,7 @@ function ShowcaseCard({
                   alignItems: "center",
                   justifyContent: "center",
                   color: "#fff",
-                }}
+               }}
               >
                 <Icon size={52} strokeWidth={1.4} />
               </span>
@@ -159,7 +160,7 @@ function ShowcaseCard({
                   fontWeight: 700,
                   letterSpacing: "-0.01em",
                   marginTop: 18,
-                }}
+               }}
               >
                 {tool.chip}
               </p>
@@ -178,7 +179,7 @@ function ShowcaseCard({
                 lineHeight: 1,
                 letterSpacing: "-0.05em",
                 userSelect: "none",
-              }}
+             }}
             >
               {String(i + 1).padStart(2, "0")}
             </span>
@@ -191,7 +192,7 @@ function ShowcaseCard({
 
 export default function ToolsShowcase() {
   const container = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotionSafe();
   const [compact, setCompact] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(max-width: 860px)");
@@ -199,11 +200,11 @@ export default function ToolsShowcase() {
     update();
     mq.addEventListener("change", update);
     return () => mq.removeEventListener("change", update);
-  }, []);
+ }, []);
   const { scrollYProgress } = useScroll({
     target: container,
     offset: ["start start", "end end"],
-  });
+ });
 
   return (
     <section id="tools" style={{ padding: "110px 0 40px", scrollMarginTop: 80 }}>
@@ -219,7 +220,7 @@ export default function ToolsShowcase() {
             gap: 24,
             flexWrap: "wrap",
             marginTop: 18,
-          }}
+         }}
         >
           <Reveal delay={0.08}>
             <h2
@@ -249,7 +250,7 @@ export default function ToolsShowcase() {
                 targetScale={targetScale}
               />
             );
-          })}
+         })}
         </div>
       </div>
     </section>
