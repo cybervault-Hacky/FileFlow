@@ -38,7 +38,7 @@ const NAV = [
   { label: "Settings", href: "/app/settings", icon: Settings },
 ];
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; pillId?: string }) {
   const pathname = usePathname();
   const { user } = useAuth();
   const [counts, setCounts] = useState<SocialCounts | null>(null);
@@ -64,50 +64,73 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <nav aria-label="Dashboard" style={{ display: "grid", gap: 4 }}>
+    <motion.nav
+      aria-label="Dashboard"
+      style={{ display: "grid", gap: 4 }}
+      initial="hidden"
+      animate="show"
+      variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
+    >
       {NAV.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.label);
         return (
-          <Link
+          <motion.div
             key={item.label}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 12,
-              padding: "11px 14px",
-              borderRadius: 13,
-              fontSize: 14.5,
-              fontWeight: active ? 650 : 550,
-              color: active ? "#fff" : "var(--ink-2)",
-              background: active ? "var(--ink)" : "transparent",
-              transition: "background .25s, color .25s",
-            }}
-            onMouseEnter={(e) => {
-              if (!active) e.currentTarget.style.background = "rgba(17,19,24,.05)";
-            }}
-            onMouseLeave={(e) => {
-              if (!active) e.currentTarget.style.background = "transparent";
+            variants={{
+              hidden: { opacity: 0, x: -10 },
+              show: { opacity: 1, x: 0, transition: { duration: 0.35, ease: [0.33, 1, 0.68, 1] as const } },
             }}
           >
-            <Icon size={18} style={{ color: active ? "#7ea2ff" : "var(--muted)" }} />
-            {item.label}
-            {badgeFor(item.label) > 0 ? (
-              <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "var(--blue)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-                {badgeFor(item.label)}
+            <Link
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              style={{
+                position: "relative",
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                padding: "11px 14px",
+                borderRadius: 13,
+                fontSize: 14.5,
+                fontWeight: active ? 650 : 550,
+                color: active ? "#fff" : "var(--ink-2)",
+                transition: "color .25s",
+              }}
+              onMouseEnter={(e) => {
+                if (!active) e.currentTarget.style.background = "rgba(17,19,24,.05)";
+              }}
+              onMouseLeave={(e) => {
+                if (!active) e.currentTarget.style.background = "transparent";
+              }}
+            >
+              {active && (
+                <motion.span
+                  layoutId={pillId}
+                  aria-hidden
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  style={{ position: "absolute", inset: 0, borderRadius: 13, background: "var(--ink)" }}
+                />
+              )}
+              <span style={{ position: "relative", zIndex: 1, display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0 }}>
+                <Icon size={18} style={{ color: active ? "#7ea2ff" : "var(--muted)", transition: "color .25s", flexShrink: 0 }} />
+                {item.label}
+                {badgeFor(item.label) > 0 ? (
+                  <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "var(--blue)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                    {badgeFor(item.label)}
+                  </span>
+                ) : active && <span style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: 999, background: "var(--blue)" }} />}
               </span>
-            ) : active && <span style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: 999, background: "var(--blue)" }} />}
-          </Link>
+            </Link>
+          </motion.div>
         );
       })}
-    </nav>
+    </motion.nav>
   );
 }
 
-function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; pillId?: string }) {
   const { user, profile, profileLoading, configured, signOut } = useAuth();
   const router = useRouter();
   const displayName =
@@ -133,7 +156,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
         <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, padding: "0 14px", marginBottom: 10 }}>
           Workspace
         </p>
-        <NavList onNavigate={onNavigate} />
+        <NavList onNavigate={onNavigate} pillId={pillId} />
       </div>
 
       <div
@@ -219,7 +242,7 @@ export default function Sidebar() {
           zIndex: 40,
         }}
       >
-        <SidebarBody />
+        <SidebarBody pillId="sb-pill-desktop" />
       </aside>
 
       {/* mobile top bar */}
@@ -290,7 +313,7 @@ export default function Sidebar() {
               >
                 <X size={17} />
               </button>
-              <SidebarBody onNavigate={() => setMobileOpen(false)} />
+              <SidebarBody pillId="sb-pill-mobile" onNavigate={() => setMobileOpen(false)} />
             </motion.div>
           </>
         )}

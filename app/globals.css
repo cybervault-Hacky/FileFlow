@@ -97,9 +97,24 @@ img, svg { display: block; }
   background-size: 72px 72px;
 }
 
+/* Android-only typography hero: the inline detector in the root layout adds
+   .ff-android to <html> before first paint. Everywhere else (desktop, iOS,
+   narrow windows) the original illustrated hero renders exactly as before. */
+.hero-android { display: none; }
+html.ff-android .hero-android { display: block; }
+html.ff-android .hero-original { display: none; }
+
 /* ---------- responsive refinements (polish pass — no visual redesign) ---------- */
+/* small phones: original hero chips would clip at the edges, so they step aside */
+@media (max-width: 720px) {
+  .hero-original .hero-chip { display: none !important; }
+}
 @media (max-width: 640px) {
-  .hero-sec { padding-top: 108px !important; padding-bottom: 76px !important; }
+  .hero-original { padding-top: 104px !important; padding-bottom: 168px !important; }
+  /* QA fix: on small screens the glass badge sat on top of the hero CTAs;
+     park it fully below the upload card instead (desktop unchanged). */
+  .hero-original .hero-glass { right: 0 !important; width: 192px !important; bottom: -116px !important; }
+  .hero-android { padding-top: 108px !important; padding-bottom: 76px !important; }
   .steps-line { display: none !important; }
   .hide-sm { display: none !important; }
 }

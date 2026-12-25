@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 // Self-hosted fonts (Fontsource) — avoids a build-time Google Fonts fetch and
 // keeps typography identical in every environment.
 import "@fontsource-variable/inter";
@@ -23,6 +24,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
+        {/* Android detection for the homepage hero — runs before first paint
+            (and before hydration), so the correct hero shows with no flash
+            and no hydration mismatch. UA-based, never viewport width:
+            narrow desktop windows and iPhones keep the original hero. */}
+        <Script id="ff-android-detect" strategy="beforeInteractive">
+          {`(function(){try{var ua=navigator.userAgent||"";var p=(navigator.userAgentData&&navigator.userAgentData.platform)||"";if(/android/i.test(ua)||/android/i.test(p)){document.documentElement.classList.add("ff-android");}}catch(e){}})();`}
+        </Script>
         <SmoothScroll>
           <MotionPreference>
             <AuthProvider>
