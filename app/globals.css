@@ -104,6 +104,10 @@ img, svg { display: block; }
 html.ff-android .hero-android { display: block; }
 html.ff-android .hero-original { display: none; }
 
+/* Android dashboard: hide the header profile shortcut + duplicate Upload
+   (profile management stays in Settings/sidebar; the topbar Upload remains). */
+html.ff-android .dash-noandroid { display: none !important; }
+
 /* ---------- responsive refinements (polish pass — no visual redesign) ---------- */
 /* small phones: original hero chips would clip at the edges, so they step aside */
 @media (max-width: 720px) {

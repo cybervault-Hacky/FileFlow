@@ -18,7 +18,6 @@ import {
   Users,
   MessageCircle,
 } from "lucide-react";
-import Logo from "../layout/Logo";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
@@ -148,11 +147,7 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "22px 16px" }}>
-      <Link href="/" onClick={onNavigate} aria-label="FileFlow home">
-        <Logo />
-      </Link>
-
-      <div style={{ marginTop: 34 }}>
+      <div style={{ marginTop: 8 }}>
         <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, padding: "0 14px", marginBottom: 10 }}>
           Workspace
         </p>
@@ -261,10 +256,7 @@ export default function Sidebar() {
           justifyContent: "space-between",
         }}
       >
-        <Link href="/" aria-label="FileFlow home">
-          <Logo />
-        </Link>
-        <div style={{ display: "flex", gap: 9, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 9, alignItems: "center", marginLeft: "auto" }}>
           <a href="#upload" className="btn btn-blue" style={{ padding: "10px 16px", fontSize: 13.5 }}>
             <Upload size={15} /> Upload
           </a>
