@@ -11,6 +11,7 @@ import MembershipBadge from "@/components/membership/MembershipBadge";
 
 function txLabel(tx: CreditStatusInfo["recentTransactions"][number]): string {
   if (tx.reason === "referral_reward") return `+${tx.delta} bonus credits · referral reward`;
+  if (tx.reason === "redeem_code") return `+${tx.delta} bonus credits · redeem code`;
   if (tx.reason === "consume") return `${tx.delta} credits · ${tx.tool_type ?? "operation"} (${tx.bucket})`;
   if (tx.reason === "release") return `Reservation released · no charge (${tx.bucket})`;
   return `Credits reserved (${tx.bucket})`;
