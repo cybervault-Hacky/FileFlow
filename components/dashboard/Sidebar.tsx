@@ -1,0 +1,271 @@
+"use client";
+import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  LayoutGrid,
+  Layers,
+  Image as ImageIcon,
+  FileText,
+  Clock,
+  Settings,
+  Menu,
+  X,
+  Upload,
+  ArrowUpRight,
+  LogOut,
+} from "lucide-react";
+import Logo from "../layout/Logo";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { initialsFor } from "@/lib/supabase/profile";
+
+const NAV = [
+  { label: "Overview", href: "/app", icon: LayoutGrid },
+  { label: "All Tools", href: "/app#tools", icon: Layers },
+  { label: "Image Tools", href: "/app?tools=image#tools", icon: ImageIcon },
+  { label: "PDF Tools", href: "/app?tools=pdf#tools", icon: FileText },
+  { label: "Recent Files", href: "/app#recent", icon: Clock },
+  { label: "Settings", href: "/app/settings", icon: Settings },
+];
+
+function NavList({ onNavigate }: { onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const isActive = (label: string) => {
+    if (label === "Settings") return pathname === "/app/settings";
+    if (label === "Overview") return pathname === "/app";
+    return false;
+  };
+
+  return (
+    <nav aria-label="Dashboard" style={{ display: "grid", gap: 4 }}>
+      {NAV.map((item) => {
+        const Icon = item.icon;
+        const active = isActive(item.label);
+        return (
+          <Link
+            key={item.label}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+              padding: "11px 14px",
+              borderRadius: 13,
+              fontSize: 14.5,
+              fontWeight: active ? 650 : 550,
+              color: active ? "#fff" : "var(--ink-2)",
+              background: active ? "var(--ink)" : "transparent",
+              transition: "background .25s, color .25s",
+            }}
+            onMouseEnter={(e) => {
+              if (!active) e.currentTarget.style.background = "rgba(17,19,24,.05)";
+            }}
+            onMouseLeave={(e) => {
+              if (!active) e.currentTarget.style.background = "transparent";
+            }}
+          >
+            <Icon size={18} style={{ color: active ? "#7ea2ff" : "var(--muted)" }} />
+            {item.label}
+            {active && <span style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: 999, background: "var(--blue)" }} />}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, profile, configured, signOut } = useAuth();
+  const router = useRouter();
+  const displayName =
+    profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
+
+  const handleSignOut = async () => {
+    onNavigate?.();
+    await signOut();
+    router.replace("/login");
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "22px 16px" }}>
+      <Link href="/" onClick={onNavigate} aria-label="FileFlow home">
+        <Logo />
+      </Link>
+
+      <div style={{ marginTop: 34 }}>
+        <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, padding: "0 14px", marginBottom: 10 }}>
+          Workspace
+        </p>
+        <NavList onNavigate={onNavigate} />
+      </div>
+
+      <div
+        style={{
+          marginTop: "auto",
+          background: "var(--ink)",
+          color: "#fff",
+          borderRadius: 18,
+          padding: 18,
+        }}
+      >
+        <p className="font-display" style={{ fontSize: 15, fontWeight: 680, letterSpacing: "-0.01em" }}>
+          {user ? "History synced" : configured ? "Sign in to sync history" : "Browser-local tools"}
+        </p>
+        <p style={{ fontSize: 12.5, lineHeight: 1.6, color: "#a7adb8", marginTop: 6 }}>
+          {user
+            ? "Finished files are saved to your history. The files themselves never leave your browser."
+            : configured
+              ? "Create a free account and your completed conversions will be listed in Recent files."
+              : "Everything runs in your browser. Add Supabase keys to enable accounts and synced history."}
+        </p>
+        <Link
+          href={user ? "/app/settings" : configured ? "/login" : "/#pricing"}
+          onClick={onNavigate}
+          style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13, fontWeight: 650, color: "#7ea2ff", marginTop: 12 }}
+        >
+          {user ? "Account settings" : configured ? "Sign in" : "View plans"} <ArrowUpRight size={14} />
+        </Link>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "16px 8px 2px", marginTop: 14, borderTop: "1px solid var(--line)" }}>
+        <span
+          aria-hidden
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 999,
+            background: "linear-gradient(135deg, var(--blue), #8E4EC6)",
+            color: "#fff",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        >
+          {initialsFor(displayName)}
+        </span>
+        <span style={{ minWidth: 0, flex: 1 }}>
+          <span style={{ display: "block", fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {displayName ?? "Guest"}
+          </span>
+          <span style={{ fontSize: 12, color: "var(--muted)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {configured ? (user?.email ?? "Not signed in") : "Sign-in not configured"}
+          </span>
+        </span>
+        {user && (
+          <button
+            onClick={handleSignOut}
+            aria-label="Sign out"
+            title="Sign out"
+            style={{ width: 36, height: 36, borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--muted)", flexShrink: 0 }}
+          >
+            <LogOut size={16} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function Sidebar() {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  return (
+    <>
+      {/* desktop sidebar */}
+      <aside
+        className="desk-sidebar"
+        style={{
+          width: 264,
+          flexShrink: 0,
+          position: "sticky",
+          top: 0,
+          height: "100dvh",
+          background: "var(--bg)",
+          borderRight: "1px solid var(--line)",
+          zIndex: 40,
+        }}
+      >
+        <SidebarBody />
+      </aside>
+
+      {/* mobile top bar */}
+      <div
+        className="mobile-topbar"
+        style={{
+          display: "none",
+          position: "sticky",
+          top: 0,
+          zIndex: 40,
+          background: "rgba(250,249,246,.9)",
+          backdropFilter: "blur(12px)",
+          borderBottom: "1px solid var(--line)",
+          padding: "12px 18px",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Link href="/" aria-label="FileFlow home">
+          <Logo />
+        </Link>
+        <div style={{ display: "flex", gap: 9, alignItems: "center" }}>
+          <a href="#upload" className="btn btn-blue" style={{ padding: "10px 16px", fontSize: 13.5 }}>
+            <Upload size={15} /> Upload
+          </a>
+          <button
+            aria-label="Open navigation"
+            aria-expanded={mobileOpen}
+            onClick={() => setMobileOpen(true)}
+            style={{ width: 42, height: 42, borderRadius: 12, border: "1px solid var(--line-2)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <Menu size={19} />
+          </button>
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {mobileOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setMobileOpen(false)}
+              style={{ position: "fixed", inset: 0, background: "rgba(17,19,24,.45)", zIndex: 60 }}
+            />
+            <motion.div
+              initial={{ x: "-104%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-104%" }}
+              transition={{ duration: 0.45, ease: [0.33, 1, 0.68, 1] }}
+              style={{
+                position: "fixed",
+                top: 0,
+                left: 0,
+                bottom: 0,
+                width: "min(84vw, 320px)",
+                background: "var(--bg)",
+                zIndex: 61,
+                boxShadow: "0 30px 60px rgba(17,19,24,.35)",
+              }}
+            >
+              <button
+                aria-label="Close navigation"
+                onClick={() => setMobileOpen(false)}
+                style={{ position: "absolute", top: 16, right: 16, width: 38, height: 38, borderRadius: 999, border: "1px solid var(--line-2)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", zIndex: 2 }}
+              >
+                <X size={17} />
+              </button>
+              <SidebarBody onNavigate={() => setMobileOpen(false)} />
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      <style>{`@media (max-width: 1023px){ .desk-sidebar{display:none} .mobile-topbar{display:flex !important} }`}</style>
+    </>
+  );
+}

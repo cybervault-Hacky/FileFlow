@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+.env
+.env*.local
+.test-build-supabase/
+*.log
+.DS_Store
+next-env.d.ts
+*.tsbuildinfo
+.test-build/
+.test-build-pdf/

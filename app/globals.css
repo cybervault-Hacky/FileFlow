@@ -1,0 +1,218 @@
+:root {
+  --font-sans: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter Variable", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --bg: #faf9f6;
+  --bg-soft: #f3f1ea;
+  --surface: #ffffff;
+  --ink: #111318;
+  --ink-2: #3d4149;
+  --muted: #767a84;
+  --faint: #a8abb3;
+  --line: #e3e0d6;
+  --line-2: #d4d0c2;
+  --blue: #245bff;
+  --blue-deep: #173fae;
+  --blue-soft: #e8eeff;
+  --green: #0e9f6e;
+  --radius: 20px;
+  --ease-out: cubic-bezier(0.33, 1, 0.68, 1);
+  --ease-io: cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+::selection { background: var(--blue); color: #fff; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+input, select { font: inherit; }
+img, svg { display: block; }
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.font-display { font-family: var(--font-display), var(--font-sans), sans-serif; }
+.font-serif-i {
+  font-family: var(--font-serif), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.wrap { width: min(1280px, 100% - 40px); margin-inline: auto; }
+@media (min-width: 768px) { .wrap { width: min(1280px, 100% - 64px); } }
+
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted);
+}
+.eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--blue); }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-size: 15px; font-weight: 600; line-height: 1;
+  padding: 15px 26px; border-radius: 999px;
+  transition: transform .35s var(--ease-out), background .3s, color .3s, border-color .3s, box-shadow .3s;
+  white-space: nowrap; will-change: transform;
+}
+.btn:active { transform: scale(.97); }
+.btn-dark { background: var(--ink); color: #fff; }
+.btn-dark:hover { background: var(--blue); }
+.btn-blue { background: var(--blue); color: #fff; box-shadow: 0 10px 28px -10px rgba(36, 91, 255, .65); }
+.btn-blue:hover { background: var(--blue-deep); }
+.btn-ghost { background: transparent; border: 1px solid var(--line-2); color: var(--ink); }
+.btn-ghost:hover { border-color: var(--ink); background: var(--surface); }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+
+/* masked line reveal (adapted from awwwards-landing-page Description) */
+.mask-line { display: block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; }
+.mask-line > span { display: block; will-change: transform; }
+
+/* marquee */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { display: flex; width: max-content; animation: marquee 28s linear infinite; }
+
+/* subtle grain + grid helpers */
+.grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(17, 19, 24, .05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 19, 24, .05) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* ---------- responsive refinements (polish pass — no visual redesign) ---------- */
+/* small phones: hero chips would clip at the edges, so they step aside */
+@media (max-width: 720px) {
+  .hero-chip { display: none !important; }
+}
+@media (max-width: 640px) {
+  .hero-sec { padding-top: 104px !important; padding-bottom: 168px !important; }
+  /* QA fix: on small screens the glass badge sat on top of the hero CTAs;
+     park it fully below the upload card instead (desktop unchanged). */
+  .hero-glass { right: 0 !important; width: 192px !important; bottom: -116px !important; }
+  .steps-line { display: none !important; }
+  .hide-sm { display: none !important; }
+}
+/* tablets/phones: stacking-parallax cards become a calm vertical stack.
+   Tall sticky cards could clip their actions inside a short viewport. */
+@media (max-width: 860px) {
+  .showcase-card { position: static !important; }
+  .showcase-wrap { min-height: 0 !important; margin-bottom: 22px; }
+}
+@media (max-width: 380px) {
+  .wrap { width: calc(100% - 32px); }
+  .btn { padding-left: 20px; padding-right: 20px; }
+}
+
+/* dashboard shell: sidebar+content row on desktop, stacked column on mobile
+   (QA fix: the mobile topbar must sit above, not beside, the content) */
+@media (max-width: 1023px) {
+  .app-shell { flex-direction: column !important; align-items: stretch !important; }
+}
+
+/* ---------- Phase 5 premium enhancements (additive, subtle) ---------- */
+
+/* Border beam — technique adapted from Magic UI `BorderBeam` (MIT):
+   a slow conic beam travelling the element's border via a masked
+   pseudo-element. Pure CSS (no JS ticker); colour adapted to FileFlow's
+   blue/violet. Falls back to the element's own static border where
+   @property is unsupported. */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes beam-rotate { to { --beam-angle: 360deg; } }
+.border-beam { position: relative; }
+.border-beam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--beam-angle),
+    transparent 0deg,
+    rgba(126, 162, 255, .95) 55deg,
+    transparent 125deg,
+    transparent 185deg,
+    rgba(142, 78, 198, .6) 245deg,
+    transparent 305deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: beam-rotate 7s linear infinite;
+  pointer-events: none;
+}
+
+/* Shimmer sweep — technique adapted from Magic UI `ShimmerButton` (MIT),
+   calmed down for FileFlow: no looping sparkle, just a single soft sheen
+   that sweeps across the button on hover. */
+.btn-shimmer { position: relative; overflow: hidden; }
+.btn-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .38) 50%, transparent 58%);
+  transform: translateX(-130%);
+  transition: transform .9s var(--ease-out);
+}
+.btn-shimmer:hover::after { transform: translateX(130%); }
+
+/* Card spotlight — pointer-tracked radial glow set via CSS variables from a
+   mousemove handler (no React state). Technique follows Motion Primitives
+   `Spotlight` (MIT) / Aceternity spotlight pattern, reduced to a cheap
+   background layer. Children lift above the glow; hidden on touch. */
+.spotlight-card { position: relative; }
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .45s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(36, 91, 255, .10), transparent 65%);
+}
+.spotlight-card:hover::before { opacity: 1; }
+.spotlight-card > * { position: relative; z-index: 1; }
+@media (hover: none) {
+  .spotlight-card::before { display: none; }
+}
+
+/* hide scrollbars on chip rails */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .marquee-track { animation: none; }
+  .border-beam::after { animation: none; }
+  .btn-shimmer::after { display: none; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
