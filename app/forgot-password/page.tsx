@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import AuthShell, { authInputStyle, ErrorAlert, FieldLabel, SuccessAlert } from "@/components/auth/AuthShell";
+import { Loader2, MailCheck } from "lucide-react";
+import AuthShell, { ErrorAlert, FieldLabel, SuccessAlert } from "@/components/auth/AuthShell";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { friendlyAuthError } from "@/lib/supabase/auth-errors";
 
@@ -36,6 +37,9 @@ export default function ForgotPasswordPage() {
       {sentTo ? (
         <>
           <SuccessAlert>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8, fontWeight: 650 }}>
+              <MailCheck size={17} aria-hidden /> Check your inbox.
+            </span>{" "}
             If an account exists for <strong>{sentTo}</strong>, a reset link is on
             its way. Check your inbox — and your spam folder, just in case. The link
             opens this page where you can set a new password.
@@ -56,7 +60,7 @@ export default function ForgotPasswordPage() {
                 placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                style={authInputStyle}
+                className="auth-input"
               />
             </div>
             <ErrorAlert message={error} />
@@ -64,8 +68,9 @@ export default function ForgotPasswordPage() {
               type="submit"
               disabled={busy}
               className="btn btn-blue"
-              style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.7 : 1 }}
+              style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.75 : 1 }}
             >
+              {busy && <Loader2 size={17} className="auth-spin" aria-hidden />}
               {busy ? "Sending…" : "Send reset link"}
             </button>
           </form>

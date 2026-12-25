@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { fetchOrCreateProfile } from "@/lib/supabase/profile";
+import { postLoginPath } from "@/lib/supabase/routes";
 import type { Profile } from "@/lib/supabase/types";
 
 interface AuthContextValue {
@@ -15,8 +16,10 @@ interface AuthContextValue {
   signUp: (
     email: string,
     password: string,
-    displayName: string
+    displayName: string,
+    redirectNext?: string | null
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
+  signInWithGoogle: (next?: string | null) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
   updatePassword: (password: string) => Promise<{ error: string | null }>;
@@ -30,6 +33,7 @@ const AuthContext = createContext<AuthContextValue>({
   loading: true,
   signIn: async () => ({ error: "Authentication isn’t configured." }),
   signUp: async () => ({ error: "Authentication isn’t configured.", needsConfirmation: false }),
+  signInWithGoogle: async () => ({ error: "Authentication isn’t configured." }),
   signOut: async () => undefined,
   requestPasswordReset: async () => ({ error: "Authentication isn’t configured." }),
   updatePassword: async () => ({ error: "Authentication isn’t configured." }),
@@ -96,19 +100,39 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     return { error: error ? error.message : null };
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string, displayName: string) => {
+  const signUp = useCallback(async (email: string, password: string, displayName: string, redirectNext?: string | null) => {
     const client = getSupabaseBrowserClient();
     if (!client) return { error: "Authentication isn’t configured.", needsConfirmation: false };
+    const dest = postLoginPath(redirectNext);
     const { data, error } = await client.auth.signUp({
       email,
       password,
       options: {
         data: { display_name: displayName.trim() || undefined },
-        emailRedirectTo: `${window.location.origin}/login`,
+        emailRedirectTo: `${window.location.origin}/login${dest !== "/app" ? `?next=${encodeURIComponent(dest)}` : ""}`,
       },
     });
     if (error) return { error: error.message, needsConfirmation: false };
     return { error: null, needsConfirmation: !data.session };
+  }, []);
+
+  /** Google OAuth via Supabase. Redirects the browser to Google; on return,
+   *  /auth/callback exchanges the PKCE code for a session and forwards the
+   *  user to their intended destination. If the Google provider hasn't
+   *  been enabled in Supabase → Authentication → Providers, Supabase
+   *  returns an error here and the caller shows it inline. */
+  const signInWithGoogle = useCallback(async (next?: string | null) => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return { error: "Authentication isn’t configured." };
+    const dest = postLoginPath(next);
+    const { error } = await client.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(dest)}`,
+        queryParams: { access_type: "offline", prompt: "consent" },
+      },
+    });
+    return { error: error ? error.message : null };
   }, []);
 
   const signOut = useCallback(async () => {
@@ -144,6 +168,7 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         signIn,
         signUp,
+        signInWithGoogle,
         signOut,
         requestPasswordReset,
         updatePassword,

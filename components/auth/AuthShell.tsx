@@ -1,9 +1,14 @@
 "use client";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { motion } from "framer-motion";
+import { History, ShieldCheck, Zap } from "lucide-react";
 import Logo from "@/components/layout/Logo";
+import { useReducedMotionSafe } from "@/components/animations/useReducedMotionSafe";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 
+/** Inline input style kept for existing consumers (Settings). Auth pages
+ *  now use the `.auth-input` class from globals.css (focus ring, hover). */
 export const authInputStyle: React.CSSProperties = {
   width: "100%",
   border: "1px solid var(--line-2)",
@@ -62,8 +67,29 @@ export function SuccessAlert({ children }: { children: ReactNode }) {
   );
 }
 
+const BRAND_FEATURES = [
+  {
+    Icon: ShieldCheck,
+    title: "Private by design",
+    body: "Your files are processed in your browser — nothing is uploaded to our servers.",
+  },
+  {
+    Icon: Zap,
+    title: "Fast, not flashy",
+    body: "Drop a file, pick a setting, download. No fifty-step wizards.",
+  },
+  {
+    Icon: History,
+    title: "History that follows you",
+    body: "Sign in once and your recent conversions sync across your devices.",
+  },
+];
+
 /** Shared shell for /login, /signup, /forgot-password, /reset-password.
- *  Same tokens, typography and card language as the dashboard. */
+ *  Premium split-screen: quiet brand panel (desktop) + focused form column.
+ *  On tablets/phones the brand panel collapses away and the form leads.
+ *  Entrance is a single gentle fade/rise (Motion Primitives-style content
+ *  transition), suppressed entirely for reduced-motion users. */
 export default function AuthShell({
   title,
   accent,
@@ -75,34 +101,66 @@ export default function AuthShell({
   subtitle: string;
   children: ReactNode;
 }) {
+  const reduce = useReducedMotionSafe();
+
   return (
-    <main
-      style={{
-        minHeight: "100dvh",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "28px 18px 48px",
-        position: "relative",
-      }}
-    >
-      <div className="grid-bg" aria-hidden style={{ position: "absolute", inset: 0, opacity: 0.5 }} />
-      <div style={{ position: "relative", width: "min(100%, 440px)" }}>
-        <Link href="/" aria-label="FileFlow home" style={{ display: "inline-flex", marginBottom: 22 }}>
-          <Logo />
-        </Link>
-        <div
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--line)",
-            borderRadius: 26,
-            padding: "clamp(26px,4vw,36px)",
-            boxShadow: "0 32px 70px -34px rgba(17,19,24,.30)",
-          }}
+    <main className="auth-layout">
+      {/* Brand panel — desktop only (CSS hides it below 1024px) */}
+      <aside className="auth-brand" aria-label="About FileFlow">
+        <div className="grid-bg auth-brand-grid" aria-hidden />
+        <div className="auth-blob auth-blob-a" aria-hidden />
+        <div className="auth-blob auth-blob-b" aria-hidden />
+        <div style={{ position: "relative" }}>
+          <Link href="/" aria-label="FileFlow home" style={{ display: "inline-flex" }}>
+            <Logo />
+          </Link>
+        </div>
+        <div style={{ position: "relative", marginTop: "auto", maxWidth: 460 }}>
+          <p className="font-display" style={{ fontSize: "clamp(32px,3.4vw,46px)", fontWeight: 700, letterSpacing: "-0.035em", lineHeight: 1.06 }}>
+            Every file.{" "}
+            <span className="font-serif-i" style={{ color: "var(--blue)" }}>
+              One simple workflow.
+            </span>
+          </p>
+          <p style={{ fontSize: 16, color: "var(--muted)", lineHeight: 1.65, marginTop: 16 }}>
+            Convert, compress and organize your files — effortlessly, and
+            without leaving your browser.
+          </p>
+          <div style={{ marginTop: 30 }}>
+            {BRAND_FEATURES.map(({ Icon, title: ft, body }) => (
+              <div key={ft} className="auth-feature">
+                <span className="auth-feature-icon" aria-hidden>
+                  <Icon size={19} strokeWidth={2} />
+                </span>
+                <span>
+                  <span style={{ display: "block", fontSize: 15, fontWeight: 650 }}>{ft}</span>
+                  <span style={{ display: "block", fontSize: 13.5, color: "var(--muted)", lineHeight: 1.55, marginTop: 2 }}>
+                    {body}
+                  </span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+        <p style={{ position: "relative", marginTop: 40, fontSize: 12.5, color: "var(--faint)" }}>
+          JPG · PNG · WEBP · PDF — processed locally, on your device.
+        </p>
+      </aside>
+
+      {/* Form column */}
+      <section className="auth-formwrap">
+        <motion.div
+          className="auth-formcol"
+          initial={reduce ? false : { opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: [0.33, 1, 0.68, 1] }}
         >
+          <Link href="/" aria-label="FileFlow home" className="auth-mobile-logo">
+            <Logo />
+          </Link>
           <h1
             className="font-display"
-            style={{ fontSize: "clamp(27px,4vw,34px)", fontWeight: 730, letterSpacing: "-0.035em", lineHeight: 1.08 }}
+            style={{ fontSize: "clamp(28px,4vw,36px)", fontWeight: 730, letterSpacing: "-0.035em", lineHeight: 1.08 }}
           >
             {title}{" "}
             {accent && (
@@ -115,7 +173,7 @@ export default function AuthShell({
 
           {!isSupabaseConfigured ? (
             <div style={{ marginTop: 24 }}>
-              <ErrorAlert message="Authentication isn’t configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your environment — see README “Supabase setup”." />
+              <ErrorAlert message="Authentication isn't configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to your environment — see README “Supabase setup”." />
               <Link href="/" className="btn btn-dark" style={{ width: "100%", marginTop: 18 }}>
                 Back to FileFlow
               </Link>
@@ -123,11 +181,12 @@ export default function AuthShell({
           ) : (
             <div style={{ marginTop: 26, display: "grid", gap: 18 }}>{children}</div>
           )}
-        </div>
-        <p style={{ textAlign: "center", fontSize: 12.5, color: "var(--faint)", marginTop: 18 }}>
-          Files are processed in your browser — signing in only syncs your history.
-        </p>
-      </div>
+
+          <p style={{ textAlign: "center", fontSize: 12.5, color: "var(--faint)", marginTop: 22 }}>
+            Files are processed in your browser — signing in only syncs your history.
+          </p>
+        </motion.div>
+      </section>
     </main>
   );
 }

@@ -219,8 +219,33 @@ export default function Navbar() {
                   </div>
                 ))}
               </nav>
-              <motion.p
+              <motion.div
                 custom={5}
+                variants={slide}
+                initial="initial"
+                animate="enter"
+                exit="exit"
+                style={{ display: "flex", gap: 12, marginTop: 30 }}
+              >
+                <Link
+                  href="/login"
+                  onClick={() => setOpen(false)}
+                  className="btn"
+                  style={{ flex: 1, border: "1px solid rgba(255,255,255,.30)", color: "#fff" }}
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/signup"
+                  onClick={() => setOpen(false)}
+                  className="btn btn-blue"
+                  style={{ flex: 1 }}
+                >
+                  Get started <ArrowUpRight size={16} />
+                </Link>
+              </motion.div>
+              <motion.p
+                custom={6}
                 variants={slide}
                 initial="initial"
                 animate="enter"

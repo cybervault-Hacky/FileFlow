@@ -15,6 +15,10 @@ export function friendlyAuthError(err: unknown): string {
     return "That email address doesn’t look valid.";
   if (/session.*expired|token.*expired|jwt expired/i.test(raw))
     return "Your session expired. Please sign in again.";
+  if (/provider.*not.*enabled|unsupported provider|provider is not enabled|no provider/i.test(raw))
+    return "Google sign-in isn’t set up yet. Use your email and password instead — an admin can connect Google in Supabase → Authentication → Providers.";
+  if (/access_denied|cancelled|canceled|user.*closed/i.test(raw))
+    return "Google sign-in was cancelled. You can try again or use your email and password.";
   if (/signup.*disabled|signups disabled/i.test(raw))
     return "New registrations are currently disabled.";
   if (/network|fetch/i.test(raw))

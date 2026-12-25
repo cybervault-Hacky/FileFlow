@@ -22,7 +22,7 @@ const profile = require(path.join(build, "supabase/profile.js"));
     assert.equal(routes.isProtectedPath("/app/settings/anything"), true);
   });
   await t("public: landing, auth pages, all tool routes", async () => {
-    for (const p of ["/", "/login", "/signup", "/forgot-password", "/reset-password",
+    for (const p of ["/", "/login", "/signup", "/forgot-password", "/reset-password", "/auth/callback",
       "/app/tools/image-converter", "/app/tools/pdf-merger", "/app/tools/file-converter"])
       assert.equal(routes.isProtectedPath(p), false, p);
   });
@@ -56,6 +56,11 @@ const profile = require(path.join(build, "supabase/profile.js"));
     assert.match(authErrors.friendlyAuthError(new Error("Failed to fetch")), /connection/);
     assert.equal(authErrors.friendlyAuthError(new Error("Something odd")), "Something odd");
     assert.match(authErrors.friendlyAuthError(null), /Something went wrong/);
+  });
+  await t("friendly errors: OAuth provider not configured / cancelled", async () => {
+    assert.match(authErrors.friendlyAuthError(new Error("Unsupported provider: google")), /isn’t set up yet/);
+    assert.match(authErrors.friendlyAuthError(new Error("Provider is not enabled on this server")), /Google sign-in isn’t set up yet/);
+    assert.match(authErrors.friendlyAuthError(new Error("User cancelled OAuth flow")), /was cancelled/);
   });
 
   /* ---- history insert building ---- */

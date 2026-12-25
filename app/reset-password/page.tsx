@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import AuthShell, { authInputStyle, ErrorAlert, FieldLabel, SuccessAlert } from "@/components/auth/AuthShell";
+import { Loader2 } from "lucide-react";
+import AuthShell, { ErrorAlert, FieldLabel, SuccessAlert } from "@/components/auth/AuthShell";
+import { PasswordInput } from "@/components/auth/AuthControls";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { friendlyAuthError } from "@/lib/supabase/auth-errors";
 
@@ -45,8 +47,8 @@ export default function ResetPasswordPage() {
           </Link>
         </>
       ) : loading ? (
-        <p role="status" style={{ fontSize: 14.5, color: "var(--muted)" }}>
-          Checking your reset link…
+        <p role="status" style={{ fontSize: 14.5, color: "var(--muted)", display: "flex", alignItems: "center", gap: 9 }}>
+          <Loader2 size={16} className="auth-spin" aria-hidden /> Checking your reset link…
         </p>
       ) : !user ? (
         <>
@@ -59,26 +61,22 @@ export default function ResetPasswordPage() {
         <form onSubmit={submit} noValidate style={{ display: "grid", gap: 18 }}>
           <div>
             <FieldLabel htmlFor="reset-password">New password</FieldLabel>
-            <input
+            <PasswordInput
               id="reset-password"
-              type="password"
               autoComplete="new-password"
               placeholder="At least 6 characters"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              style={authInputStyle}
+              onChange={setPassword}
             />
           </div>
           <div>
             <FieldLabel htmlFor="reset-confirm">Confirm new password</FieldLabel>
-            <input
+            <PasswordInput
               id="reset-confirm"
-              type="password"
               autoComplete="new-password"
               placeholder="Repeat your new password"
               value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              style={authInputStyle}
+              onChange={setConfirm}
             />
           </div>
           <ErrorAlert message={error} />
@@ -86,8 +84,9 @@ export default function ResetPasswordPage() {
             type="submit"
             disabled={busy}
             className="btn btn-blue"
-            style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.7 : 1 }}
+            style={{ width: "100%", padding: "14px 20px", fontSize: 15, opacity: busy ? 0.75 : 1 }}
           >
+            {busy && <Loader2 size={17} className="auth-spin" aria-hidden />}
             {busy ? "Updating…" : "Update password"}
           </button>
         </form>

@@ -22,6 +22,6 @@ export function isToolPath(pathname: string): boolean {
 export function postLoginPath(next: string | null | undefined): string {
   if (!next) return "/app";
   if (!next.startsWith("/") || next.startsWith("//")) return "/app";
-  if (next.startsWith("/login") || next.startsWith("/signup")) return "/app";
+  if (next.startsWith("/login") || next.startsWith("/signup") || next.startsWith("/auth/")) return "/app";
   return next;
 }
