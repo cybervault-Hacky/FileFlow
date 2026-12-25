@@ -3,7 +3,7 @@ import { motion, useScroll, useTransform, type MotionValue } from "framer-motion
 import { useReducedMotionSafe } from "../animations/useReducedMotionSafe";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, RefreshCw, Minimize2, Scaling, Layers, Scissors, FolderSync } from "lucide-react";
+import { Archive, ArrowUpRight, Crop, Eraser, FileArchive, FilePen, FileSearch, RefreshCw, Minimize2, Scaling, Layers, Scissors, FolderSync } from "lucide-react";
 import { TOOLS, type Tool } from "@/lib/tools";
 import Reveal from "../animations/Reveal";
 
@@ -14,7 +14,18 @@ const ICONS: Record<string, typeof RefreshCw> = {
   "pdf-merger": Layers,
   "pdf-splitter": Scissors,
   "file-converter": FolderSync,
+  "bulk-processor": Layers,
+  "image-editor": Crop,
+  "file-inspector": FileSearch,
+  "zip-creator": Archive,
+  "zip-extractor": FileArchive,
+  "pdf-editor": FilePen,
+  "image-watermark": Eraser,
 };
+
+/** The approved landing showcase presents the original six tools; the
+ *  expansion tools are discovered via the dashboard and SEO pages. */
+const SHOWCASE_SLUGS = new Set(["image-converter", "image-compressor", "image-resizer", "pdf-merger", "pdf-splitter", "file-converter"]);
 
 /** Stacking parallax cards.
  *  Adapted from cards-parallax `Card` + `page.js`: a shared scroll progress
@@ -238,15 +249,15 @@ export default function ToolsShowcase() {
         </div>
 
         <div ref={container} style={{ marginTop: 56 }}>
-          {TOOLS.map((tool, i) => {
-            const targetScale = reduce || compact ? 1 : 1 - (TOOLS.length - i) * 0.045;
+          {TOOLS.filter((t) => SHOWCASE_SLUGS.has(t.slug)).map((tool, i, showcaseTools) => {
+            const targetScale = reduce || compact ? 1 : 1 - (showcaseTools.length - i) * 0.045;
             return (
               <ShowcaseCard
                 key={tool.slug}
                 tool={tool}
                 i={i}
                 progress={scrollYProgress}
-                range={[i / TOOLS.length, 1]}
+                range={[i / showcaseTools.length, 1]}
                 targetScale={targetScale}
               />
             );
