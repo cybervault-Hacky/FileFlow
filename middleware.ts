@@ -9,5 +9,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/app", "/app/settings", "/app/settings/:path*"],
+  matcher: ["/app", "/app/settings", "/app/settings/:path*", "/app/developer", "/app/developer/:path*"],
 };

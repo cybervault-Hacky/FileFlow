@@ -3,13 +3,15 @@
  *  `/app/tools/*` stays public by design — tools work without sign-in,
  *  and only then is (metadata-only) history recorded for signed-in users. */
 
-export const PROTECTED_PATHS = ["/app", "/app/settings"] as const;
+export const PROTECTED_PATHS = ["/app", "/app/settings", "/app/developer"] as const;
 
 export function isProtectedPath(pathname: string): boolean {
   return (
     pathname === "/app" ||
     pathname === "/app/settings" ||
-    pathname.startsWith("/app/settings/")
+    pathname.startsWith("/app/settings/") ||
+    pathname === "/app/developer" ||
+    pathname.startsWith("/app/developer/")
   );
 }
 

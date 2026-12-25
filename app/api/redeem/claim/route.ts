@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { redeemError } from "@/lib/redeem/server";
+import { getActiveRestriction } from "@/lib/admin/server";
 import {
   normalizeCode,
   REFERRAL_INVITEE_CREDITS,
@@ -60,6 +61,9 @@ export async function POST(req: Request) {
 
   const admin = getSupabaseAdminClient();
   if (!admin) return redeemError("redeem_not_configured", 503);
+
+  const restriction = await getActiveRestriction(admin, user.id);
+  if (restriction) return redeemError("account_restricted", 403);
 
   let rawCode: unknown;
   try {

@@ -10,7 +10,8 @@ import {
   type EntitlementLike,
 } from "@/lib/payments/plans";
 import { identityTierForEntitlement } from "@/lib/membership/tiers";
-import { isDeveloperUser } from "@/lib/membership/resolve";
+import { isDeveloperUser, resolveIdentityTier } from "@/lib/membership/resolve";
+import { getActiveRestriction, restrictionBlockedResponse } from "@/lib/admin/server";
 import { createCreditStore } from "@/lib/credits/store";
 
 /**
@@ -37,6 +38,12 @@ async function resolveStatus(userId: string, email?: string | null) {
   // from the verified email / developer_accounts table. No payment or
   // subscription record is created or implied.
   const isDeveloper = await isDeveloperUser(admin, userId, email);
+  // Control Center moderation + manual grants, resolved server-side:
+  // paid tier first, then an active manual grant (never vice versa).
+  const restriction = isDeveloper ? null : await getActiveRestriction(admin, userId).catch(() => null);
+  const resolvedTier = isDeveloper
+    ? "developer"
+    : await resolveIdentityTier(admin, userId, email).catch(() => identityTierForEntitlement(entitlement));
   const used = await store.countUsageSince(userId, startOfUtcDay().toISOString());
   const status = usageStatus(plan, used, plans);
   // Credit balances (Free only; Pro/Team are unlimited and never charged).
@@ -55,14 +62,20 @@ async function resolveStatus(userId: string, email?: string | null) {
   }
   const resetAt = new Date(startOfUtcDay().getTime() + 24 * 60 * 60 * 1000);
   return {
+    restriction,
     store,
     body: {
       ...status,
       periodEnd: entitlement?.current_period_end ?? null,
       subscriptionMode: entitlement?.mode ?? null,
       entitlementStatus: entitlement?.status ?? null,
-      identityTier: isDeveloper ? "developer" : identityTierForEntitlement(entitlement),
-      ...(isDeveloper ? { dailyLimit: null, remaining: null, exhausted: false } : {}),
+      identityTier: isDeveloper ? "developer" : resolvedTier,
+      restriction: restriction
+        ? { kind: restriction.kind, reason: restriction.reason, expiresAt: restriction.expiresAt }
+        : null,
+      ...((isDeveloper || resolvedTier === "pro" || resolvedTier === "team")
+        ? { dailyLimit: null, remaining: null, exhausted: false }
+        : {}),
       paymentsMode: getPaymentConfig().mode,
       ...(credits ? { credits } : {}),
       resetAt: resetAt.toISOString(),
@@ -107,6 +120,8 @@ export async function POST(request: Request) {
   if (!resolved) {
     return NextResponse.json({ code: "usage_not_configured" }, { status: 503 });
   }
+  const blocked = restrictionBlockedResponse(resolved.restriction);
+  if (blocked) return blocked;
   if (resolved.body.exhausted) {
     return NextResponse.json(
       { code: "usage_limit_reached", message: "Daily limit reached for your plan.", ...resolved.body },

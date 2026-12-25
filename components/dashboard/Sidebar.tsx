@@ -17,6 +17,7 @@ import {
   LogOut,
   Users,
   MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
@@ -40,6 +41,17 @@ const NAV = [
 function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; pillId?: string }) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const membership = useMembership();
+  /* Developer Control Center link — rendered only when the SERVER-
+     resolved tier is Developer; every API behind it re-verifies. */
+  const navItems =
+    membership.tier === "developer"
+      ? [
+          ...NAV.slice(0, -1),
+          { label: "Control Center", href: "/app/developer", icon: ShieldCheck },
+          NAV[NAV.length - 1],
+        ]
+      : NAV;
   const [counts, setCounts] = useState<SocialCounts | null>(null);
   /* Genuine badges only: pending friend requests / unread messages from
      the server (polled; zero hides the badge entirely). */
@@ -58,6 +70,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
     if (label === "Settings") return pathname === "/app/settings";
     if (label === "Friends") return pathname === "/app/friends";
     if (label === "Chat") return pathname.startsWith("/app/chat");
+    if (label === "Control Center") return pathname.startsWith("/app/developer");
     if (label === "Overview") return pathname === "/app";
     return false;
   };
@@ -70,7 +83,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
       animate="show"
       variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
     >
-      {NAV.map((item) => {
+      {navItems.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.label);
         return (

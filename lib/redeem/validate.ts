@@ -70,6 +70,7 @@ export const REDEEM_MESSAGES: Record<string, string> = {
     "Verify your email address before redeeming codes — check your inbox for the confirmation link.",
   unauthorized: "Sign in to redeem a code.",
   developer_required: "Only the Developer account can manage redeem codes.",
+  account_restricted: "This account is currently suspended or banned and cannot redeem codes.",
   invalid_credits: "Credits must be a whole number between 1 and 100,000.",
   invalid_max_uses: "Maximum uses must be a whole number between 1 and 1,000,000.",
   invalid_expiry: "Expiry must be a future date and time, or left blank for no expiry.",
