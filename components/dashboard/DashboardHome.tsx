@@ -19,6 +19,8 @@ import {
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
+import MembershipAvatar from "@/components/membership/MembershipAvatar";
+import { useMembership } from "@/components/membership/useMembership";
 import AnimatedNumber from "@/components/animations/AnimatedNumber";
 import { TOOLS, formatBytes, type ToolSlug } from "@/lib/tools";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -66,6 +68,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
     profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
   /* Personalized greeting — held back while the profile loads so the
      email-prefix fallback doesn't flash as the saved first name. */
+  const membership = useMembership();
   const firstName =
     profileLoading && !profile ? undefined : displayName?.split(/\s+/)[0] || undefined;
 
@@ -289,22 +292,9 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             href="/app/settings#profile"
             aria-label={displayName ? `View profile — ${displayName}` : "View profile"}
             title="View profile"
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              background: "linear-gradient(135deg, var(--blue), #8E4EC6)",
-              color: "#fff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 13,
-              fontWeight: 700,
-              textDecoration: "none",
-              flexShrink: 0,
-            }}
+            style={{ borderRadius: 999, textDecoration: "none", flexShrink: 0, display: "inline-flex" }}
           >
-            <span aria-hidden>{initialsFor(displayName)}</span>
+            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} />
           </Link>
           <a href="#upload" className="btn btn-dark" style={{ padding: "13px 20px", fontSize: 14 }}>
             <Upload size={16} /> Upload

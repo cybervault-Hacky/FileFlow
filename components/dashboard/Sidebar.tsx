@@ -19,6 +19,9 @@ import {
 import Logo from "../layout/Logo";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
+import MembershipAvatar from "@/components/membership/MembershipAvatar";
+import MembershipBadge from "@/components/membership/MembershipBadge";
+import { useMembership } from "@/components/membership/useMembership";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
@@ -85,6 +88,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   /* While the saved profile is still loading, say so instead of flashing
      the email-derived fallback as if it were the saved name. */
   const nameLabel = profileLoading && user && !profile ? "Loading profile…" : displayName ?? "Guest";
+  const membership = useMembership();
 
   const handleSignOut = async () => {
     onNavigate?.();
@@ -141,27 +145,13 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           title="View profile"
           style={{ display: "flex", alignItems: "center", gap: 11, flex: 1, minWidth: 0, color: "inherit", textDecoration: "none", borderRadius: 12, padding: "2px 4px", margin: "-2px -4px" }}
         >
-          <span
-            aria-hidden
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 999,
-              background: "linear-gradient(135deg, var(--blue), #8E4EC6)",
-              color: "#fff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 13,
-              fontWeight: 700,
-              flexShrink: 0,
-            }}
-          >
-            {initialsFor(displayName)}
-          </span>
+          <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={38} fontSize={13} />
           <span style={{ minWidth: 0, flex: 1 }}>
-            <span style={{ display: "block", fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-              {nameLabel}
+            <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>
+                {nameLabel}
+              </span>
+              <MembershipBadge tier={membership.tier} size="sm" />
             </span>
             <span style={{ fontSize: 12, color: "var(--muted)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               {configured ? (user?.email ?? "Not signed in") : "Sign-in not configured"}

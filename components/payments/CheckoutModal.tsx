@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { BadgeCheck, CreditCard, Loader2, ShieldCheck, X } from "lucide-react";
 import type { PaidPlanId } from "@/lib/payments/plans";
+import { refreshMembership } from "@/components/membership/useMembership";
 
 interface PublicPlan {
   id: PaidPlanId;
@@ -165,12 +166,14 @@ export default function CheckoutModal({
           setSuccessMode(vData.mode === "live" ? "live" : "test");
           setPeriodEnd(vData.periodEnd ?? null);
           setPhase("success");
+          refreshMembership();
           onSuccess?.();
           return;
         }
         if (vRes?.status === 202) {
           setSuccessMode(data.mode === "live" ? "live" : "test");
           setPhase("success");
+          refreshMembership();
           onSuccess?.();
           return;
         }

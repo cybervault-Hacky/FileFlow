@@ -9,6 +9,9 @@ import { authInputStyle } from "@/components/auth/AuthShell";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { friendlyAuthError } from "@/lib/supabase/auth-errors";
 import { initialsFor, updateDisplayName } from "@/lib/supabase/profile";
+import MembershipAvatar from "@/components/membership/MembershipAvatar";
+import MembershipBadge from "@/components/membership/MembershipBadge";
+import { useMembership } from "@/components/membership/useMembership";
 import { MOTION_PREF_EVENT, MOTION_PREF_KEY } from "@/components/animations/MotionPreference";
 
 const PREFS = [
@@ -41,6 +44,7 @@ const sectionText: React.CSSProperties = {
 
 export default function SettingsPage() {
   const { user, profile, profileLoading, profileError, configured, loading, signOut, updatePassword, refreshProfile } = useAuth();
+  const membership = useMembership();
   const router = useRouter();
 
   const [on, setOn] = useState<Record<string, boolean>>({ notif: true, motion: false });
@@ -187,13 +191,14 @@ export default function SettingsPage() {
         transition={{ duration: 0.7, delay: 0.12, ease: [0.33, 1, 0.68, 1] }}
         style={{ marginTop: 34, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: 26, display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}
       >
-        <span aria-hidden style={{ width: 62, height: 62, borderRadius: 999, background: "linear-gradient(135deg, var(--blue), #8E4EC6)", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", fontSize: 19, fontWeight: 700 }}>
-          {initialsFor(displayName)}
-        </span>
+        <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={62} fontSize={19} />
         <div style={{ flex: 1, minWidth: 200 }}>
-          <p className="font-display" style={{ fontSize: 19, fontWeight: 700 }}>
-            {!configured ? "Guest" : loading ? "Loading…" : user ? displayName ?? "FileFlow user" : "You’re signed out"}
-          </p>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
+            <p className="font-display" style={{ fontSize: 19, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>
+              {!configured ? "Guest" : loading ? "Loading…" : user ? displayName ?? "FileFlow user" : "You’re signed out"}
+            </p>
+            <MembershipBadge tier={membership.tier} size="md" />
+          </div>
           <p style={{ fontSize: 13.5, color: "var(--muted)", marginTop: 3 }}>
             {!configured
               ? "Sign-in isn’t configured — the tools still work without an account."

@@ -6,6 +6,7 @@ import { Gauge, Loader2, RefreshCw, Sparkles } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsageStatus, type UsageStatusInfo } from "@/lib/usage/client";
 import CheckoutModal from "@/components/payments/CheckoutModal";
+import MembershipBadge from "@/components/membership/MembershipBadge";
 
 function planLabel(s: UsageStatusInfo): string {
   if (s.plan === "pro_monthly") return "Pro Monthly";
@@ -65,9 +66,13 @@ export default function UsageCard() {
         </div>
         {user && status && state === "ready" && (
           <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <span style={{ ...chip, background: status.plan === "free" ? "var(--bg-soft)" : "#e6f6ef", color: status.plan === "free" ? "var(--ink-2)" : "#0b7a52" }}>
-              {planLabel(status)}
-            </span>
+            {status.plan === "free" ? (
+              <span style={{ ...chip, background: "var(--bg-soft)", color: "var(--ink-2)" }}>
+                {planLabel(status)}
+              </span>
+            ) : (
+              <MembershipBadge tier={status.identityTier ?? "pro"} size="md" />
+            )}
             {status.plan !== "free" && status.subscriptionMode === "test" && (
               <span style={{ ...chip, background: "#fdf3e0", color: "#9a6a0a" }}>TEST MODE</span>
             )}

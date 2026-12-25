@@ -9,6 +9,7 @@ import {
   usageStatus,
   type EntitlementLike,
 } from "@/lib/payments/plans";
+import { identityTierForEntitlement } from "@/lib/membership/tiers";
 
 /**
  * Usage API — the server is the source of truth for plan + counts.
@@ -39,6 +40,8 @@ async function resolveStatus(userId: string) {
       ...status,
       periodEnd: entitlement?.current_period_end ?? null,
       subscriptionMode: entitlement?.mode ?? null,
+      entitlementStatus: entitlement?.status ?? null,
+      identityTier: identityTierForEntitlement(entitlement),
       paymentsMode: getPaymentConfig().mode,
       resetAt: resetAt.toISOString(),
     },

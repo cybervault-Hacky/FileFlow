@@ -4,6 +4,7 @@
  * unreachable, unconfigured, or the user is a guest. Nothing here throws.
  */
 import type { PlanId } from "@/lib/payments/plans";
+import type { IdentityTier } from "@/lib/membership/tiers";
 
 export interface UsageStatusInfo {
   plan: PlanId;
@@ -13,6 +14,9 @@ export interface UsageStatusInfo {
   exhausted: boolean;
   periodEnd: string | null;
   subscriptionMode: "test" | "live" | null;
+  /** Server-computed animated-identity tier (see lib/membership/tiers). */
+  identityTier?: IdentityTier;
+  entitlementStatus?: string | null;
   paymentsMode: "disabled" | "test" | "live";
   resetAt: string;
 }
