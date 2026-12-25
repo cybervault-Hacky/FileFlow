@@ -34,6 +34,17 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { MEMBERSHIP_TIERS, type IdentityTier } from "@/lib/membership/tiers";
+import {
+  ActivityChart,
+  BarSeries,
+  ChartCard,
+  ChartEmpty,
+  ChartSkeleton,
+  DeltaChip,
+  Donut,
+  ToolBreakdown as ToolBars,
+} from "@/components/admin/charts";
+import { ANALYTICS_DAY_OPTIONS, type AnalyticsDays } from "@/lib/admin/validate";
 
 // ------------------------------------------------------------------ types
 interface PlatformStats {
@@ -81,6 +92,24 @@ interface OverviewData {
   activity: ActivityStats;
   registrations_30d: SeriesPoint[];
   operations_30d: SeriesPoint[];
+  top_tools: ToolCount[];
+}
+interface AnalyticsWindowTotals {
+  operations: number;
+  registrations: number;
+  credits_consumed: number;
+  referral_rewards: number;
+}
+interface AnalyticsData {
+  generated_at: string;
+  days: number;
+  operations: SeriesPoint[];
+  registrations: SeriesPoint[];
+  credits_consumed_series: SeriesPoint[];
+  referral_rewards_series: SeriesPoint[];
+  totals: AnalyticsWindowTotals;
+  previous: AnalyticsWindowTotals;
+  tool_categories: { image: number; pdf: number; other: number };
   top_tools: ToolCount[];
 }
 interface RestrictionInfo {
@@ -282,14 +311,14 @@ function Eyebrow({ children }: { children: ReactNode }) {
   );
 }
 
-function StatCard({ label, value, sub, accent }: { label: string; value: string; sub?: string; accent?: string }) {
+function StatCard({ label, value, sub, accent }: { label: string; value: string; sub?: ReactNode; accent?: string }) {
   return (
     <div style={{ ...cardStyle, padding: 20 }}>
       <p style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600, margin: "0 0 6px" }}>{label}</p>
       <p className="font-display" style={{ fontSize: 30, fontWeight: 700, letterSpacing: "-0.02em", margin: 0, color: accent ?? "var(--ink)" }}>
         {value}
       </p>
-      {sub ? <p style={{ fontSize: 12.5, color: "var(--faint)", margin: "4px 0 0" }}>{sub}</p> : null}
+      {sub ? <div style={{ fontSize: 12.5, color: "var(--faint)", margin: "4px 0 0", lineHeight: 1.55 }}>{sub}</div> : null}
     </div>
   );
 }
@@ -343,109 +372,6 @@ function RestrictionPill({ restriction }: { restriction: RestrictionInfo | null 
       {banned ? <Ban size={12} /> : <PhoneOff size={12} />}
       {banned ? "Banned" : "Suspended"}
     </span>
-  );
-}
-
-function BarSeries({ data, color = "#245bff", height = 150 }: { data: SeriesPoint[]; color?: string; height?: number }) {
-  const max = Math.max(1, ...data.map((d) => d.count));
-  if (!data.length) return <p style={{ color: "var(--muted)", fontSize: 13.5 }}>No data yet.</p>;
-  const mid = data[Math.floor(data.length / 2)];
-  const last = data[data.length - 1];
-  return (
-    <div>
-      <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height, borderBottom: "1px solid var(--line)" }}>
-        {data.map((d) => (
-          <div
-            key={d.date}
-            title={`${d.date}: ${d.count}`}
-            style={{
-              flex: 1,
-              minWidth: 2,
-              height: `${Math.max(2, (d.count / max) * 100)}%`,
-              borderRadius: "4px 4px 0 0",
-              background: `linear-gradient(180deg, ${color}, ${color}99)`,
-              transition: "height .5s ease",
-            }}
-          />
-        ))}
-      </div>
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--faint)", marginTop: 8 }}>
-        <span>{shortDate(data[0].date)}</span>
-        <span>{mid ? shortDate(mid.date) : ""}</span>
-        <span>{shortDate(last.date)}</span>
-      </div>
-    </div>
-  );
-}
-
-function Donut({ segments, total }: { segments: Array<{ label: string; value: number; color: string }>; total: number }) {
-  const R = 62;
-  const C = 2 * Math.PI * R;
-  let offset = 0;
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 22, flexWrap: "wrap" }}>
-      <div style={{ position: "relative", width: 168, height: 168, flexShrink: 0 }}>
-        <svg width="168" height="168" viewBox="0 0 168 168">
-          <circle cx="84" cy="84" r={R} fill="none" stroke="var(--blue-soft)" strokeWidth="20" />
-          {total > 0 &&
-            segments
-              .filter((s) => s.value > 0)
-              .map((s) => {
-                const len = (s.value / total) * C;
-                const dash = `${Math.max(0, len - 2)} ${C - Math.max(0, len - 2)}`;
-                const el = (
-                  <circle
-                    key={s.label}
-                    cx="84"
-                    cy="84"
-                    r={R}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth="20"
-                    strokeDasharray={dash}
-                    strokeDashoffset={-offset}
-                    transform="rotate(-90 84 84)"
-                  />
-                );
-                offset += len;
-                return el;
-              })}
-        </svg>
-        <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-          <span className="font-display" style={{ fontSize: 26, fontWeight: 700 }}>{fmtNum(total)}</span>
-          <span style={{ fontSize: 11, color: "var(--muted)" }}>users</span>
-        </div>
-      </div>
-      <div style={{ display: "grid", gap: 8, minWidth: 150 }}>
-        {segments.map((s) => (
-          <div key={s.label} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5 }}>
-            <span style={{ width: 11, height: 11, borderRadius: 4, background: s.color, flexShrink: 0 }} />
-            <span style={{ color: "var(--ink-2)", flex: 1 }}>{s.label}</span>
-            <strong>{fmtNum(s.value)}</strong>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ToolBars({ tools }: { tools: ToolCount[] }) {
-  if (!tools.length) return <p style={{ color: "var(--muted)", fontSize: 13.5 }}>No operations recorded yet.</p>;
-  const max = Math.max(1, ...tools.map((t) => t.count));
-  return (
-    <div style={{ display: "grid", gap: 10 }}>
-      {tools.map((t) => (
-        <div key={t.tool_type}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, marginBottom: 4 }}>
-            <span style={{ color: "var(--ink-2)", fontWeight: 600 }}>{t.tool_type}</span>
-            <span style={{ color: "var(--muted)" }}>{fmtNum(t.count)}</span>
-          </div>
-          <div style={{ height: 8, borderRadius: 999, background: "var(--blue-soft)", overflow: "hidden" }}>
-            <div style={{ height: "100%", width: `${(t.count / max) * 100}%`, borderRadius: 999, background: "linear-gradient(90deg,#245bff,#38bdf8)", transition: "width .5s ease" }} />
-          </div>
-        </div>
-      ))}
-    </div>
   );
 }
 
@@ -569,6 +495,10 @@ export default function DeveloperControlCenter() {
   const [restrictionsError, setRestrictionsError] = useState<string | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
   const [stats, setStats] = useState<OverviewData | null>(null);
+  const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
+  const [analyticsDays, setAnalyticsDays] = useState<AnalyticsDays>(30);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [banner, setBanner] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -625,6 +555,17 @@ export default function DeveloperControlCenter() {
     setLoadFailed(true);
     setBanner({ kind: "error", text: res.message ?? "Could not load platform statistics. Please retry." });
     return false;
+  }, []);
+
+  const loadAnalytics = useCallback(async (days: AnalyticsDays) => {
+    setAnalyticsLoading(true);
+    const res = await adminApi<AnalyticsData>(`/api/admin/analytics?days=${days}`);
+    if (res.status === 200 && res.data) {
+      setAnalyticsData(res.data);
+      setAnalyticsError(null);
+    } else if (res.status === 403) setDenied(true);
+    else setAnalyticsError(res.message ?? "Analytics are unavailable right now. Please retry.");
+    setAnalyticsLoading(false);
   }, []);
 
   const loadUsers = useCallback(
@@ -693,6 +634,10 @@ export default function DeveloperControlCenter() {
   }, [loadOverview]);
 
   useEffect(() => {
+    void loadAnalytics(30);
+  }, [loadAnalytics]);
+
+  useEffect(() => {
     if (tab === "users") void loadUsers(usersPage);
   }, [tab, usersPage, loadUsers]);
 
@@ -721,13 +666,14 @@ export default function DeveloperControlCenter() {
   const refreshCurrent = useCallback(async () => {
     setRefreshing(true);
     await loadOverview();
+    await loadAnalytics(analyticsDays);
     if (tab === "users") await loadUsers(usersPage);
     if (tab === "memberships") await loadGrants(grantsPage);
     if (tab === "moderation") await loadRestrictions();
     if (tab === "audit") await loadAudit(auditPage, auditAction);
     if (selectedId) await loadDetail(selectedId);
     setRefreshing(false);
-  }, [loadOverview, loadUsers, loadGrants, loadRestrictions, loadAudit, loadDetail, tab, usersPage, grantsPage, auditPage, auditAction, selectedId]);
+  }, [loadOverview, loadUsers, loadGrants, loadRestrictions, loadAudit, loadDetail, tab, usersPage, grantsPage, auditPage, auditAction, selectedId, analyticsDays, loadAnalytics]);
 
   async function runAction(path: string, payload: Record<string, unknown>, successText: string) {
     setBusy(true);
@@ -796,6 +742,41 @@ export default function DeveloperControlCenter() {
   const p = stats?.platform;
   const m = stats?.membership;
   const a = stats?.activity;
+  const analytics30 = analyticsData && analyticsData.days === 30 ? analyticsData : null;
+  const rangeControl = (
+    <div
+      style={{ display: "inline-flex", gap: 4, padding: 4, borderRadius: 999, background: "var(--bg-soft)", border: "1px solid var(--line)" }}
+      role="group"
+      aria-label="Analytics date range"
+    >
+      {ANALYTICS_DAY_OPTIONS.map((d) => (
+        <button
+          key={d}
+          type="button"
+          aria-pressed={analyticsDays === d}
+          disabled={analyticsLoading}
+          onClick={() => {
+            setAnalyticsDays(d);
+            void loadAnalytics(d);
+          }}
+          style={{
+            padding: "7px 16px",
+            borderRadius: 999,
+            border: "none",
+            fontSize: 13,
+            fontWeight: analyticsDays === d ? 700 : 600,
+            cursor: analyticsLoading ? "not-allowed" : "pointer",
+            opacity: analyticsLoading ? 0.55 : 1,
+            color: analyticsDays === d ? "#fff" : "var(--ink-2)",
+            background: analyticsDays === d ? "var(--ink)" : "transparent",
+            transition: "all .2s",
+          }}
+        >
+          {d === 7 ? "7 days" : d === 30 ? "30 days" : "90 days"}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div style={{ maxWidth: 1180, margin: "0 auto", padding: "30px 22px 90px" }}>
@@ -887,29 +868,52 @@ export default function DeveloperControlCenter() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 16 }}>
             <StatCard label="Total registered users" value={fmtNum(p.total_users)} sub={`${fmtNum(p.verified_users)} verified · ${fmtNum(p.unverified_users)} unverified`} />
             <StatCard label="Active users (30 days)" value={fmtNum(p.active_users_30d)} sub="Presence, operations or history in 30d" />
-            <StatCard label="File operations (all time)" value={fmtNum(a.total_operations)} sub={`${fmtNum(a.operations_today)} today · ${fmtNum(a.operations_this_month)} this month`} />
-            <StatCard label="Credits consumed" value={fmtNum(a.credits_consumed)} sub={`${fmtNum(a.referral_rewards_distributed)} referral rewards distributed`} />
+            <StatCard
+              label="File operations (all time)"
+              value={fmtNum(a.total_operations)}
+              sub={
+                <>
+                  <span>{`${fmtNum(a.operations_today)} today · ${fmtNum(a.operations_this_month)} this month`}</span>
+                  {analytics30 ? (
+                    <span style={{ display: "inline-flex", marginTop: 6 }}>
+                      <DeltaChip current={analytics30.totals.operations} previous={analytics30.previous.operations} label="last 30d" />
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
+            <StatCard
+              label="Credits consumed"
+              value={fmtNum(a.credits_consumed)}
+              sub={
+                <>
+                  <span>{`${fmtNum(a.referral_rewards_distributed)} referral rewards distributed`}</span>
+                  {analytics30 ? (
+                    <span style={{ display: "inline-flex", marginTop: 6 }}>
+                      <DeltaChip current={analytics30.totals.credits_consumed} previous={analytics30.previous.credits_consumed} invert label="last 30d" />
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 16, marginTop: 16 }}>
-            <div style={cardStyle}>
-              <Eyebrow>Registration growth · last 30 days</Eyebrow>
-              <BarSeries data={stats.registrations_30d} />
-              <div style={{ display: "flex", gap: 22, marginTop: 16, flexWrap: "wrap" }}>
+            <ChartCard title="User growth" description="New registrations per day over the last 30 days (UTC). Hover — or focus the chart and use arrow keys — to inspect a day.">
+              <BarSeries data={stats.registrations_30d} height={170} label="New sign-ups" />
+              <div style={{ display: "flex", gap: 22, marginTop: 14, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 13, color: "var(--muted)" }}>Today <strong style={{ color: "var(--ink)" }}>{fmtNum(p.new_today)}</strong></span>
                 <span style={{ fontSize: 13, color: "var(--muted)" }}>This week <strong style={{ color: "var(--ink)" }}>{fmtNum(p.new_this_week)}</strong></span>
                 <span style={{ fontSize: 13, color: "var(--muted)" }}>This month <strong style={{ color: "var(--ink)" }}>{fmtNum(p.new_this_month)}</strong></span>
               </div>
-            </div>
-            <div style={cardStyle}>
-              <Eyebrow>Membership distribution</Eyebrow>
-              <Donut segments={membershipSegments} total={p.total_users} />
-            </div>
+            </ChartCard>
+            <ChartCard title="Membership distribution" description="All registered accounts by their current plan, including suspended and banned accounts.">
+              <Donut segments={membershipSegments} total={p.total_users} centerLabel="accounts" />
+            </ChartCard>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 16, marginTop: 16 }}>
-            <div style={cardStyle}>
-              <Eyebrow>Membership overview</Eyebrow>
+            <ChartCard title="Membership overview" description="Account counts by current tier.">
               <div style={{ display: "grid", gap: 9, fontSize: 14 }}>
                 {[
                   ["Free", m.free],
@@ -925,15 +929,13 @@ export default function DeveloperControlCenter() {
                   </div>
                 ))}
               </div>
-            </div>
-            <div style={cardStyle}>
-              <Eyebrow>Most-used tools</Eyebrow>
+            </ChartCard>
+            <ChartCard title="Most-used tools" description="Most frequent file operations across all recorded usage.">
               <ToolBars tools={stats.top_tools} />
-            </div>
-            <div style={cardStyle}>
-              <Eyebrow>Operations · last 30 days</Eyebrow>
-              <BarSeries data={stats.operations_30d} color="#0ea5a4" height={110} />
-            </div>
+            </ChartCard>
+            <ChartCard title="Operations trend" description="File operations performed per day over the last 30 days (UTC).">
+              <BarSeries data={stats.operations_30d} color="#0ea5a4" height={150} label="Operations" />
+            </ChartCard>
           </div>
         </motion.div>
       )}
@@ -1193,89 +1195,235 @@ export default function DeveloperControlCenter() {
       )}
 
       {/* ---------------------------------------------------------- ANALYTICS */}
-      {tab === "analytics" && loadFailed && !stats && (
-        <TabErrorCard
-          message="Analytics are unavailable right now."
-          onRetry={() => void loadOverview()}
-        />
+      {tab === "analytics" && analyticsError && (
+        <div style={{ marginBottom: 16 }}>
+          <TabErrorCard
+            message="Analytics are unavailable right now."
+            onRetry={() => void loadAnalytics(analyticsDays)}
+          />
+        </div>
       )}
-      {tab === "analytics" && stats && p && m && a && (
+      {tab === "analytics" && !analyticsError && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          <div style={{ ...cardStyle }}>
-            <Eyebrow>Platform activity · operations per day (30 days)</Eyebrow>
-            <BarSeries data={stats.operations_30d} color="#0ea5a4" height={190} />
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16, flexWrap: "wrap", marginBottom: 18 }}>
+            <div style={{ minWidth: 0 }}>
+              <Eyebrow>Analytics</Eyebrow>
+              <h2 className="font-display" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-0.02em", margin: "0 0 6px" }}>
+                Usage analytics
+              </h2>
+              <p style={{ fontSize: 13.5, color: "var(--muted)", margin: 0, maxWidth: 540, lineHeight: 1.6 }}>
+                Every figure is computed live from the platform database for the selected window.
+                Percentage changes compare against the previous window of the same length.
+              </p>
+            </div>
+            {rangeControl}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(300px,1fr))", gap: 16, marginTop: 16 }}>
-            <div style={cardStyle}>
-              <Eyebrow>Activity totals</Eyebrow>
-              <div style={{ display: "grid", gap: 9, fontSize: 14 }}>
-                {[
-                  ["Total operations", a.total_operations],
-                  ["Operations today", a.operations_today],
-                  ["Operations this month", a.operations_this_month],
-                  ["File history records", a.total_file_history],
-                  ["Credits consumed", a.credits_consumed],
-                ].map(([label, v]) => (
-                  <div key={label as string} style={{ display: "flex", justifyContent: "space-between" }}>
-                    <span style={{ color: "var(--ink-2)" }}>{label}</span>
-                    <strong>{fmtNum(v as number)}</strong>
+
+          {!analyticsData ? (
+            <div style={{ display: "grid", gap: 16 }} aria-busy="true">
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 16 }}>
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} style={cardStyle}>
+                    <ChartSkeleton height={64} />
                   </div>
                 ))}
               </div>
+              <ChartCard title="Activity trends" description="Loading genuine activity from the database…">
+                <ChartSkeleton height={230} />
+              </ChartCard>
+              <p role="status" style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>
+                Loading analytics from the database…
+              </p>
             </div>
-            <div style={cardStyle}>
-              <Eyebrow>Referrals</Eyebrow>
-              <div style={{ display: "grid", gap: 9, fontSize: 14 }}>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--ink-2)" }}>Completed referrals</span>
-                  <strong>{fmtNum(a.completed_referrals)}</strong>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--ink-2)" }}>Reward credits distributed</span>
-                  <strong>{fmtNum(a.referral_rewards_distributed)}</strong>
-                </div>
-                <p style={{ fontSize: 12.5, color: "var(--faint)", margin: "6px 0 0", lineHeight: 1.6 }}>
-                  Inviters earn 40 bonus credits per completed referral; Settings redemption adds
-                  20 to the invitee. Distributed total is summed from the real credit ledger.
-                </p>
+          ) : (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 16 }} aria-busy={analyticsLoading}>
+                <StatCard
+                  label="Operations"
+                  value={fmtNum(analyticsData.totals.operations)}
+                  sub={
+                    <>
+                      <span>{`Last ${analyticsData.days} days (UTC)`}</span>
+                      <span style={{ display: "inline-flex", marginTop: 6 }}>
+                        <DeltaChip current={analyticsData.totals.operations} previous={analyticsData.previous.operations} />
+                      </span>
+                    </>
+                  }
+                />
+                <StatCard
+                  label="New sign-ups"
+                  value={fmtNum(analyticsData.totals.registrations)}
+                  sub={
+                    <>
+                      <span>{`Last ${analyticsData.days} days (UTC)`}</span>
+                      <span style={{ display: "inline-flex", marginTop: 6 }}>
+                        <DeltaChip current={analyticsData.totals.registrations} previous={analyticsData.previous.registrations} />
+                      </span>
+                    </>
+                  }
+                />
+                <StatCard
+                  label="Credits consumed"
+                  value={fmtNum(analyticsData.totals.credits_consumed)}
+                  sub={
+                    <>
+                      <span>{`Last ${analyticsData.days} days (UTC)`}</span>
+                      <span style={{ display: "inline-flex", marginTop: 6 }}>
+                        <DeltaChip current={analyticsData.totals.credits_consumed} previous={analyticsData.previous.credits_consumed} invert />
+                      </span>
+                    </>
+                  }
+                />
+                <StatCard
+                  label="Referral rewards"
+                  value={fmtNum(analyticsData.totals.referral_rewards)}
+                  sub={
+                    <>
+                      <span>{`Credits issued, last ${analyticsData.days} days`}</span>
+                      <span style={{ display: "inline-flex", marginTop: 6 }}>
+                        <DeltaChip current={analyticsData.totals.referral_rewards} previous={analyticsData.previous.referral_rewards} />
+                      </span>
+                    </>
+                  }
+                />
               </div>
-            </div>
-            <div style={cardStyle}>
-              <Eyebrow>Most-used tools</Eyebrow>
-              <ToolBars tools={stats.top_tools} />
-            </div>
-          </div>
-          <div style={{ ...cardStyle, marginTop: 16 }}>
-            <Eyebrow>Membership split · paid vs manual</Eyebrow>
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
-              <thead>
-                <tr style={{ textAlign: "left", color: "var(--faint)", fontSize: 11.5, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                  <th style={{ padding: "8px 10px" }}>Tier</th>
-                  <th style={{ padding: "8px 10px" }}>Paid</th>
-                  <th style={{ padding: "8px 10px" }}>Manual grant</th>
-                  <th style={{ padding: "8px 10px" }}>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[
-                  ["Pro", m.paid_pro, m.manual_pro, m.pro],
-                  ["Team", m.paid_team, m.manual_team, m.team],
-                ].map(([label, paid, manual, total]) => (
-                  <tr key={label as string} style={{ borderTop: "1px solid var(--line)" }}>
-                    <td style={{ padding: "12px 10px", fontWeight: 650 }}>{label}</td>
-                    <td style={{ padding: "12px 10px" }}>{fmtNum(paid as number)}</td>
-                    <td style={{ padding: "12px 10px" }}>{fmtNum(manual as number)}</td>
-                    <td style={{ padding: "12px 10px" }}>{fmtNum(total as number)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p style={{ fontSize: 12.5, color: "var(--faint)", margin: "14px 0 0" }}>
-              Paid counts come from verified plan entitlements; manual counts are Developer-granted
-              overrides currently in effect. The Developer account ({fmtNum(m.developer)}) sits above
-              both and is never counted as paid.
-            </p>
-          </div>
+
+              <div style={{ marginTop: 16 }}>
+                <ChartCard
+                  title="Activity trends"
+                  description={`Daily operations, new sign-ups and credits consumed over the last ${analyticsData.days} days (UTC). Hover the chart — or focus it and use arrow keys — to inspect a day; use the legend to toggle a series.`}
+                >
+                  <ActivityChart
+                    series={[
+                      { id: "operations", label: "Operations", color: "#245bff", data: analyticsData.operations },
+                      { id: "registrations", label: "New sign-ups", color: "#8E4EC6", data: analyticsData.registrations },
+                      { id: "credits", label: "Credits consumed", color: "#E8A13D", data: analyticsData.credits_consumed_series },
+                    ]}
+                  />
+                </ChartCard>
+              </div>
+
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 16, marginTop: 16 }}>
+                <ChartCard title="Tool categories" description={`Operations in the last ${analyticsData.days} days, grouped by tool type.`}>
+                  {analyticsData.tool_categories.image + analyticsData.tool_categories.pdf + analyticsData.tool_categories.other > 0 ? (
+                    <Donut
+                      segments={[
+                        { label: "Image tools", value: analyticsData.tool_categories.image, color: "#245bff" },
+                        { label: "PDF tools", value: analyticsData.tool_categories.pdf, color: "#8E4EC6" },
+                        { label: "Other tools", value: analyticsData.tool_categories.other, color: "#9aa3b2" },
+                      ]}
+                      total={analyticsData.tool_categories.image + analyticsData.tool_categories.pdf + analyticsData.tool_categories.other}
+                      centerLabel="operations"
+                    />
+                  ) : (
+                    <ChartEmpty compact title="No operations in this period" body="Image, PDF and other tool usage will chart here once files are processed in the selected window." />
+                  )}
+                </ChartCard>
+
+                <ChartCard title="Credits & referrals" description={`Credits consumed and referral rewards issued over the last ${analyticsData.days} days (UTC).`}>
+                  <div style={{ display: "grid", gap: 10, fontSize: 14 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      <span style={{ color: "var(--ink-2)" }}>Credits consumed</span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                        <DeltaChip current={analyticsData.totals.credits_consumed} previous={analyticsData.previous.credits_consumed} invert />
+                        <strong>{fmtNum(analyticsData.totals.credits_consumed)}</strong>
+                      </span>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                      <span style={{ color: "var(--ink-2)" }}>Referral rewards issued</span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                        <DeltaChip current={analyticsData.totals.referral_rewards} previous={analyticsData.previous.referral_rewards} />
+                        <strong>{fmtNum(analyticsData.totals.referral_rewards)}</strong>
+                      </span>
+                    </div>
+                    {a ? (
+                      <div style={{ display: "flex", justifyContent: "space-between" }}>
+                        <span style={{ color: "var(--ink-2)" }}>Completed referrals (all time)</span>
+                        <strong>{fmtNum(a.completed_referrals)}</strong>
+                      </div>
+                    ) : null}
+                    <p style={{ fontSize: 12.5, color: "var(--faint)", margin: "2px 0 0", lineHeight: 1.6 }}>
+                      Inviters earn 40 bonus credits per completed referral; the invitee receives 20.
+                      Totals are summed from the genuine credit ledger.
+                    </p>
+                    {analyticsData.referral_rewards_series.some((d) => d.count > 0) ? (
+                      <div style={{ marginTop: 6 }}>
+                        <p style={{ fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, margin: "0 0 10px" }}>
+                          Referral rewards per day
+                        </p>
+                        <BarSeries data={analyticsData.referral_rewards_series} color="#8E4EC6" height={90} label="Referral rewards" />
+                      </div>
+                    ) : null}
+                  </div>
+                </ChartCard>
+              </div>
+
+              <div style={{ marginTop: 16 }}>
+                <ChartCard title="Most-used tools" description={`Operations by tool over the last ${analyticsData.days} days, most frequent first.`}>
+                  <ToolBars tools={analyticsData.top_tools} />
+                </ChartCard>
+              </div>
+
+              {m && a ? (
+                <>
+                  <div style={{ marginTop: 16 }}>
+                    <ChartCard title="Membership split · paid vs manual" description="Current Pro and Team accounts by acquisition — genuine subscriptions versus Developer-granted access.">
+                      <div style={{ overflowX: "auto" }}>
+                        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, minWidth: 420 }}>
+                          <thead>
+                            <tr style={{ textAlign: "left", color: "var(--faint)", fontSize: 11.5, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                              <th style={{ padding: "8px 10px" }}>Tier</th>
+                              <th style={{ padding: "8px 10px" }}>Paid</th>
+                              <th style={{ padding: "8px 10px" }}>Manual grant</th>
+                              <th style={{ padding: "8px 10px" }}>Total</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {[
+                              ["Pro", m.paid_pro, m.manual_pro, m.pro],
+                              ["Team", m.paid_team, m.manual_team, m.team],
+                            ].map(([label, paid, manual, total]) => (
+                              <tr key={label as string} style={{ borderTop: "1px solid var(--line)" }}>
+                                <td style={{ padding: "12px 10px", fontWeight: 650 }}>{label}</td>
+                                <td style={{ padding: "12px 10px" }}>{fmtNum(paid as number)}</td>
+                                <td style={{ padding: "12px 10px" }}>{fmtNum(manual as number)}</td>
+                                <td style={{ padding: "12px 10px" }}>{fmtNum(total as number)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p style={{ fontSize: 12.5, color: "var(--faint)", margin: "14px 0 0", lineHeight: 1.6 }}>
+                        Paid counts come from verified plan entitlements; manual counts are Developer-granted
+                        overrides currently in effect. The Developer account ({fmtNum(m.developer)}) sits above
+                        both and is never counted as paid.
+                      </p>
+                    </ChartCard>
+                  </div>
+
+                  <div style={{ marginTop: 16 }}>
+                    <ChartCard title="All-time totals" description="Cumulative platform activity across all recorded history.">
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: "12px 28px", fontSize: 14 }}>
+                        {[
+                          ["Total operations", a.total_operations],
+                          ["Operations today", a.operations_today],
+                          ["Operations this month", a.operations_this_month],
+                          ["File history records", a.total_file_history],
+                          ["Credits consumed", a.credits_consumed],
+                          ["Referral rewards distributed", a.referral_rewards_distributed],
+                        ].map(([label, v]) => (
+                          <div key={label as string} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                            <span style={{ color: "var(--ink-2)" }}>{label}</span>
+                            <strong>{fmtNum(v as number)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                    </ChartCard>
+                  </div>
+                </>
+              ) : null}
+            </>
+          )}
         </motion.div>
       )}
 

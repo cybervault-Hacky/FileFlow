@@ -16,6 +16,8 @@ export const USER_TIER_FILTERS = ["all", "free", "pro", "team", "developer"] as 
 export const VERIFIED_FILTERS = ["all", "verified", "unverified"] as const;
 export const RESTRICTION_FILTERS = ["all", "active", "suspended", "banned", "none"] as const;
 export const USER_SORTS = ["newest", "oldest"] as const;
+export const ANALYTICS_DAY_OPTIONS = [7, 30, 90] as const;
+export type AnalyticsDays = (typeof ANALYTICS_DAY_OPTIONS)[number];
 
 export const MAX_REASON_LENGTH = 500;
 export const MAX_DURATION_DAYS = 3650;
@@ -40,6 +42,20 @@ export function parseGrantTier(v: unknown): GrantTier | null {
 
 export function parseRestrictionKind(v: unknown): RestrictionKind | null {
   return v === "suspended" || v === "banned" ? v : null;
+}
+
+/** Analytics range: only 7 / 30 / 90 days are supported; omitted = 30. */
+export function parseAnalyticsDays(v: unknown): AnalyticsDays | null {
+  if (v === undefined || v === null || v === "") return 30;
+  const n =
+    typeof v === "string" && v.trim() !== ""
+      ? Number(v)
+      : typeof v === "number"
+        ? v
+        : NaN;
+  return (ANALYTICS_DAY_OPTIONS as readonly number[]).includes(n)
+    ? (n as AnalyticsDays)
+    : null;
 }
 
 /**
@@ -142,6 +158,7 @@ export const ADMIN_MESSAGES: Record<string, string> = {
   invalid_request: "The request was not valid. Please review the fields and try again.",
   invalid_tier: "Choose Pro or Team for a manual membership grant.",
   invalid_duration: "Duration must be a whole number of days between 1 and 3650.",
+  invalid_range: "Choose a range of 7, 30 or 90 days.",
   invalid_expiry: "Expiry must be a future date and time.",
   invalid_restriction_kind: "Choose whether to suspend or ban the account.",
   reason_required: "An internal reason is required for moderation actions.",

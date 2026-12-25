@@ -52,6 +52,7 @@ check("validation helpers: tiers, reasons, durations, expiry, pages, filters", (
 
 const ROUTES = [
   "app/api/admin/overview/route.ts",
+  "app/api/admin/analytics/route.ts",
   "app/api/admin/users/route.ts",
   "app/api/admin/users/[id]/route.ts",
   "app/api/admin/memberships/route.ts",
@@ -191,6 +192,45 @@ check("real-data only: failures show retryable unavailable states, never fabrica
   assert.ok(redeemUi.includes('postJson("/api/redeem/codes"'), "create posts to the real API");
   assert.ok(redeemUi.includes('postJson("/api/redeem/codes/disable"'), "disable posts to the real API");
   assert.ok(redeemUi.includes("body.ok === true"), "success shown only on server-confirmed ok");
+});
+
+check("analytics range: validator accepts only 7/30/90 and defaults to 30", () => {
+  assert.equal(v.parseAnalyticsDays("7"), 7);
+  assert.equal(v.parseAnalyticsDays("30"), 30);
+  assert.equal(v.parseAnalyticsDays("90"), 90);
+  assert.equal(v.parseAnalyticsDays(7), 7);
+  assert.equal(v.parseAnalyticsDays(undefined), 30, "omitted range defaults to 30 days");
+  assert.equal(v.parseAnalyticsDays(null), 30);
+  assert.equal(v.parseAnalyticsDays(""), 30);
+  assert.equal(v.parseAnalyticsDays("14"), null, "unsupported ranges are rejected, never clamped silently");
+  assert.equal(v.parseAnalyticsDays("365"), null);
+  assert.equal(v.parseAnalyticsDays("abc"), null);
+  assert.ok(typeof v.ADMIN_MESSAGES.invalid_range === "string" && v.ADMIN_MESSAGES.invalid_range.length > 8, "invalid_range message");
+  assert.deepEqual([...v.ANALYTICS_DAY_OPTIONS], [7, 30, 90]);
+});
+
+check("analytics endpoint + charts are genuine, developer-gated, and honest when empty", () => {
+  const route = read("app/api/admin/analytics/route.ts");
+  assert.ok(route.includes("requireControlCenterDeveloper"), "route re-verifies the Developer server-side");
+  assert.ok(route.includes("parseAnalyticsDays"), "route validates the range");
+  assert.ok(route.includes('adminError("invalid_range", 400)'), "bad ranges fail loudly");
+  assert.ok(route.includes('"ff_admin_analytics"'), "data comes from the analytics RPC");
+  const mig = read("supabase/migrations/20261231000000_admin_analytics_range.sql");
+  for (const needle of ["ff_admin_analytics", "from auth.users", "from public.usage_records", "from public.credit_ledger", "referral_reward", "to service_role"]) {
+    assert.ok(mig.includes(needle), needle);
+  }
+  const charts = read("components/admin/charts.tsx");
+  for (const needle of ["ActivityChart", "DeltaChip", "ChartSkeleton", "ChartEmpty", "BarSeries", "Donut", "ToolBreakdown"]) {
+    assert.ok(charts.includes(needle), "charts.tsx exports " + needle);
+  }
+  assert.ok(!/Math\.random/.test(charts), "no fabricated numbers in chart primitives");
+  assert.ok(!charts.includes("SERVICE_ROLE"), "no privileged material in client chart code");
+  const ui = read("components/admin/DeveloperControlCenter.tsx");
+  assert.ok(ui.includes("/api/admin/analytics"), "Analytics tab loads from the real endpoint");
+  assert.ok(ui.includes("setAnalyticsError"), "analytics failures surface an honest error state");
+  assert.ok(ui.includes("ANALYTICS_DAY_OPTIONS"), "range control uses the shared validated options");
+  assert.ok(ui.includes("analyticsData.tool_categories"), "tool category split rendered from RPC data");
+  assert.ok(ui.includes("analyticsData.credits_consumed_series"), "credits trend rendered from ledger series");
 });
 
 console.log(`All ${passed} admin checks passed.`);
