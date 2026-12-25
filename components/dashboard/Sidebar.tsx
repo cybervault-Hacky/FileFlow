@@ -18,6 +18,7 @@ import {
   Users,
   MessageCircle,
   ShieldCheck,
+  Globe,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
@@ -35,6 +36,7 @@ const NAV = [
   { label: "Recent Files", href: "/app#recent", icon: Clock },
   { label: "Friends", href: "/app/friends", icon: Users },
   { label: "Chat", href: "/app/chat", icon: MessageCircle },
+  { label: "Community", href: "/app/community", icon: Globe },
   { label: "Settings", href: "/app/settings", icon: Settings },
 ];
 
@@ -70,6 +72,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
     if (label === "Settings") return pathname === "/app/settings";
     if (label === "Friends") return pathname === "/app/friends";
     if (label === "Chat") return pathname.startsWith("/app/chat");
+    if (label === "Community") return pathname.startsWith("/app/community");
     if (label === "Control Center") return pathname.startsWith("/app/developer");
     if (label === "Overview") return pathname === "/app";
     return false;
