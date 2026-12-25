@@ -17,8 +17,8 @@ import {
   LogOut,
   Users,
   MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
-import Logo from "../layout/Logo";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
@@ -41,6 +41,17 @@ const NAV = [
 function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; pillId?: string }) {
   const pathname = usePathname();
   const { user } = useAuth();
+  const membership = useMembership();
+  /* Developer Control Center link — rendered only when the SERVER-
+     resolved tier is Developer; every API behind it re-verifies. */
+  const navItems =
+    membership.tier === "developer"
+      ? [
+          ...NAV.slice(0, -1),
+          { label: "Control Center", href: "/app/developer", icon: ShieldCheck },
+          NAV[NAV.length - 1],
+        ]
+      : NAV;
   const [counts, setCounts] = useState<SocialCounts | null>(null);
   /* Genuine badges only: pending friend requests / unread messages from
      the server (polled; zero hides the badge entirely). */
@@ -59,6 +70,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
     if (label === "Settings") return pathname === "/app/settings";
     if (label === "Friends") return pathname === "/app/friends";
     if (label === "Chat") return pathname.startsWith("/app/chat");
+    if (label === "Control Center") return pathname.startsWith("/app/developer");
     if (label === "Overview") return pathname === "/app";
     return false;
   };
@@ -71,7 +83,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
       animate="show"
       variants={{ hidden: {}, show: { transition: { staggerChildren: 0.05 } } }}
     >
-      {NAV.map((item) => {
+      {navItems.map((item) => {
         const Icon = item.icon;
         const active = isActive(item.label);
         return (
@@ -148,11 +160,7 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "22px 16px" }}>
-      <Link href="/" onClick={onNavigate} aria-label="FileFlow home">
-        <Logo />
-      </Link>
-
-      <div style={{ marginTop: 34 }}>
+      <div style={{ marginTop: 8 }}>
         <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, padding: "0 14px", marginBottom: 10 }}>
           Workspace
         </p>
@@ -261,10 +269,7 @@ export default function Sidebar() {
           justifyContent: "space-between",
         }}
       >
-        <Link href="/" aria-label="FileFlow home">
-          <Logo />
-        </Link>
-        <div style={{ display: "flex", gap: 9, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 9, alignItems: "center", marginLeft: "auto" }}>
           <a href="#upload" className="btn btn-blue" style={{ padding: "10px 16px", fontSize: 13.5 }}>
             <Upload size={15} /> Upload
           </a>

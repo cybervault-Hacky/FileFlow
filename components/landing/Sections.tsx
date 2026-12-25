@@ -6,6 +6,7 @@ import { ArrowUpRight, Check, Minus, Plus, ShieldCheck, Zap, LayoutGrid } from "
 import Reveal from "../animations/Reveal";
 import { useAuth } from "@/components/auth/AuthProvider";
 import CheckoutModal from "@/components/payments/CheckoutModal";
+import { BILLING_UNAVAILABLE_PATH } from "@/lib/billing";
 import BlurReveal from "../animations/BlurReveal";
 import Magnetic from "../animations/Magnetic";
 
@@ -323,15 +324,7 @@ export function Pricing() {
                 </ul>
                 <Magnetic className="" >
                   <Link
-                    href="/app"
-                    onClick={(e) => {
-                      /* Signed-in users upgrade in place; everyone else keeps
-                         the existing /app funnel (sign-in wall → dashboard). */
-                      if (p.highlight && user) {
-                        e.preventDefault();
-                        setCheckoutOpen(true);
-                      }
-                    }}
+                    href={p.highlight ? BILLING_UNAVAILABLE_PATH : "/app"}
                     className={`btn ${p.highlight ? "btn-blue" : "btn-dark"}`}
                     style={{ marginTop: 28, width: "100%" }}
                   >

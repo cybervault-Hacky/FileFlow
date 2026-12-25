@@ -292,6 +292,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             )}
           </AnimatePresence>
           <Link
+            className="dash-noandroid"
             href="/app/settings#profile"
             aria-label={displayName ? `View profile — ${displayName}` : "View profile"}
             title="View profile"
@@ -299,7 +300,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
           >
             <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} avatarId={profile?.avatar_id} />
           </Link>
-          <a href="#upload" className="btn btn-dark" style={{ padding: "13px 20px", fontSize: 14 }}>
+          <a href="#upload" className="btn btn-dark dash-noandroid" style={{ padding: "13px 20px", fontSize: 14 }}>
             <Upload size={16} /> Upload
           </a>
         </motion.div>

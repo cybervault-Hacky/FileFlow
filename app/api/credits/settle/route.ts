@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createCreditStore, CreditError } from "@/lib/credits/store";
+import { getActiveRestriction, restrictionBlockedResponse } from "@/lib/admin/server";
 import { maybeCompleteReferral } from "@/lib/credits/referral";
 
 export const runtime = "nodejs";
@@ -25,6 +26,10 @@ export async function POST(request: Request) {
 
   const admin = getSupabaseAdminClient();
   if (!admin) return NextResponse.json({ code: "credits_not_configured" }, { status: 503 });
+
+  const restriction = await getActiveRestriction(admin, user.id);
+  const blocked = restrictionBlockedResponse(restriction);
+  if (blocked) return blocked;
 
   try {
     const out = await createCreditStore(admin).settle(reservationId, user.id);

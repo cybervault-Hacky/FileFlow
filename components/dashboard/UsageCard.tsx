@@ -7,10 +7,12 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsageStatus, type UsageStatusInfo } from "@/lib/usage/client";
 import { fetchCreditStatus, type CreditStatusInfo } from "@/lib/credits/client";
 import CheckoutModal from "@/components/payments/CheckoutModal";
+import { BILLING_UNAVAILABLE_PATH } from "@/lib/billing";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 
 function txLabel(tx: CreditStatusInfo["recentTransactions"][number]): string {
   if (tx.reason === "referral_reward") return `+${tx.delta} bonus credits · referral reward`;
+  if (tx.reason === "redeem_code") return `+${tx.delta} bonus credits · redeem code`;
   if (tx.reason === "consume") return `${tx.delta} credits · ${tx.tool_type ?? "operation"} (${tx.bucket})`;
   if (tx.reason === "release") return `Reservation released · no charge (${tx.bucket})`;
   return `Credits reserved (${tx.bucket})`;
@@ -180,9 +182,13 @@ export default function UsageCard() {
           )}
 
           {status.plan === "free" && status.identityTier !== "developer" && (
-            <button onClick={() => setCheckoutOpen(true)} className="btn btn-blue" style={{ marginTop: 18, padding: "12px 20px", fontSize: 14 }}>
+            /* TEMP-BILLING: paid checkout is not live yet, so the upgrade
+               CTA routes to the creative billing-unavailable page. To
+               relaunch real billing, point this CTA back at opening the
+               checkout modal (it stays mounted below for exactly that). */
+            <Link href={BILLING_UNAVAILABLE_PATH} className="btn btn-blue" style={{ marginTop: 18, padding: "12px 20px", fontSize: 14, display: "inline-flex", alignItems: "center", gap: 8 }}>
               <Sparkles size={16} /> Upgrade to Pro
-            </button>
+            </Link>
           )}
         </div>
       )}

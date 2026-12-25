@@ -22,7 +22,7 @@ export interface CreditTransaction {
   id: string;
   bucket: "daily" | "bonus";
   delta: number;
-  reason: "consume" | "referral_reward" | "reserve" | "release";
+  reason: "consume" | "referral_reward" | "reserve" | "release" | "redeem_code";
   tool_type: string | null;
   created_at: string;
 }

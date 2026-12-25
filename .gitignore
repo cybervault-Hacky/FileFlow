@@ -13,3 +13,5 @@ next-env.d.ts
 .test-build-payments/
 .test-build-membership/
 .test-build-credits/
+.test-build-redeem/
+.test-build-admin/

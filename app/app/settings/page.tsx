@@ -13,6 +13,7 @@ import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import AvatarPicker from "@/components/membership/AvatarPicker";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 import { useMembership } from "@/components/membership/useMembership";
+import RedeemSection from "@/components/settings/RedeemSection";
 import { MOTION_PREF_EVENT, MOTION_PREF_KEY } from "@/components/animations/MotionPreference";
 
 const PREFS = [
@@ -346,6 +347,8 @@ export default function SettingsPage() {
               {pwBusy ? "Updating…" : "Change password"}
             </button>
           </motion.form>
+
+          <RedeemSection />
 
           {/* account info */}
           <motion.div

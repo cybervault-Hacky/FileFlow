@@ -89,5 +89,28 @@ export async function resolveIdentityTier(
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  return identityTierForEntitlement(data as never);
+  const paidTier = identityTierForEntitlement(data as never);
+  // A genuine paid subscription ALWAYS wins over a manual grant, so a
+  // complimentary grant can never overwrite or mask paid access.
+  if (paidTier !== "free") return paidTier;
+  // Manually granted membership (Developer Control Center): the open
+  // grant row in the service-role-only grants table, when unexpired.
+  try {
+    const { data: grant } = await admin
+      .from("admin_membership_grants")
+      .select("tier, expires_at")
+      .eq("user_id", userId)
+      .is("revoked_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (grant) {
+      const g = grant as { tier?: string; expires_at?: string | null };
+      const expired = g.expires_at ? new Date(g.expires_at).getTime() <= Date.now() : false;
+      if (!expired && (g.tier === "pro" || g.tier === "team")) return g.tier;
+    }
+  } catch {
+    /* grants table unavailable — fall through to the paid result */
+  }
+  return paidTier;
 }

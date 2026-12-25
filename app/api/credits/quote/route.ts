@@ -6,6 +6,7 @@ import { effectivePlan, type EntitlementLike } from "@/lib/payments/plans";
 import { estimateCost, sanitizeWorkload, type WorkloadInput } from "@/lib/credits/pricing";
 import { createCreditStore } from "@/lib/credits/store";
 import { isDeveloperUser } from "@/lib/membership/resolve";
+import { getActiveRestriction, restrictionBlockedResponse, getActiveManualGrantTier } from "@/lib/admin/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,8 +43,21 @@ export async function POST(request: Request) {
       insufficient: false,
     });
   }
+  const restriction = await getActiveRestriction(admin, user.id);
+  const blocked = restrictionBlockedResponse(restriction);
+  if (blocked) return blocked;
   const payments = createSupabasePaymentStore(admin);
   const entitlement = (await payments.getEntitlement(user.id).catch(() => null)) as EntitlementLike | null;
+  if (await getActiveManualGrantTier(admin, user.id)) {
+    return NextResponse.json({
+      unlimited: true,
+      cost: 0,
+      breakdown: [],
+      dailyRemaining: null,
+      bonusBalance: null,
+      insufficient: false,
+    });
+  }
   if (effectivePlan(entitlement, new Date()) !== "free") {
     return NextResponse.json({
       unlimited: true,

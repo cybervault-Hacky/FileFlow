@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useReducedMotionSafe } from "../animations/useReducedMotionSafe";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Logo from "./Logo";
 import Magnetic from "../animations/Magnetic";
 import { ArrowUpRight } from "lucide-react";
 
@@ -108,10 +107,6 @@ export default function Navbar() {
           className="wrap"
           style={{ display: "flex", alignItems: "center", justifyContent: "space-between", height: 72 }}
         >
-          <Link href="/" aria-label="FileFlow home">
-            <Logo />
-          </Link>
-
           <nav aria-label="Product" className="desk-nav" style={{ display: "flex", gap: 6 }}>
             {LINKS.map((l) => (
               <Link
