@@ -1,14 +1,14 @@
 "use client";
-import { motion } from "framer-motion";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Download, Loader2, Lock, MessageCircle, RefreshCw, UserPlus, X } from "lucide-react";
+import { Download, Loader2, Lock, MessageCircle, RefreshCw, X } from "lucide-react";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import { initialsFor } from "@/lib/supabase/profile";
 import {
-  fetchConversations, fetchShares, formatBytes, requestShareDownload, type ShareSummary,
+  fetchConversations, fetchShares, formatBytes, requestShareDownload, revokeShare,
+  type ShareSummary,
 } from "@/lib/social/chatClient";
-import { revokeShare } from "@/lib/social/chatClient";
+import ConversationRail from "./ConversationRail";
 
 function DateLabel(iso: string): string {
   try {
@@ -63,14 +63,14 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
   };
 
   return (
-    <li style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "10px 0", flexWrap: "wrap" }}>
-      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={36} fontSize={12} avatarId={other?.avatarId} />
+    <li className="ffchat-share-row">
+      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={40} fontSize={13} avatarId={other?.avatarId} />
       <span style={{ flex: 1, minWidth: 180 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 650 }}>
           {share.filename}
           {share.passwordProtected && active && <Lock size={12} style={{ color: "var(--muted)" }} aria-label="Password-protected" />}
         </span>
-        <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
+        <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2 }}>
           {mine ? `Sent to ${name}` : `From ${name}`} · {formatBytes(share.sizeBytes)} · {DateLabel(share.createdAt)} · {statusLabel}
           {canDownload && controlsLabel ? ` · ${controlsLabel}` : ""}
         </span>
@@ -83,7 +83,7 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
               placeholder="Share password"
               aria-label={`Password for ${share.filename}`}
               autoComplete="off"
-              style={{ padding: "7px 11px", borderRadius: 999, border: "1px solid var(--line-2)", background: "var(--surface)", fontSize: 12.5, color: "var(--ink)", minWidth: 160 }}
+              style={{ padding: "8px 12px", borderRadius: 10, border: "1px solid var(--line-2)", background: "var(--bg)", fontSize: 12.5, color: "var(--ink)", minWidth: 170 }}
             />
           </span>
         )}
@@ -91,22 +91,28 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
           <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12, color: "#b3261e" }}>{shareError}</span>
         )}
       </span>
-      {canDownload && (
-        <button onClick={() => void open()} disabled={busy} style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 13px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 600, color: "var(--ink-2)", cursor: "pointer" }}>
-          {busy ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={14} />} Download
-        </button>
-      )}
-      {mine && canDownload && (
-        <button onClick={async () => { if (window.confirm("Revoke this share? The stored copy will be deleted and downloads will stop.")) { await revokeShare(share.id); onRevoked(); } }}
-          style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 13px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 600, color: "#b42318", cursor: "pointer" }}>
-          <X size={14} /> Revoke
-        </button>
-      )}
+      <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {canDownload && (
+          <button type="button" onClick={() => void open()} disabled={busy} className="btn btn-dark" style={{ padding: "8px 14px", fontSize: 12.5 }}>
+            {busy ? <Loader2 size={14} className="ffchat-spin" /> : <Download size={14} />} Download
+          </button>
+        )}
+        {mine && canDownload && (
+          <button
+            type="button"
+            onClick={async () => { if (window.confirm("Revoke this share? The stored copy will be deleted and downloads will stop.")) { await revokeShare(share.id); onRevoked(); } }}
+            className="btn btn-ghost"
+            style={{ padding: "8px 14px", fontSize: 12.5, color: "#b42318" }}
+          >
+            <X size={14} /> Revoke
+          </button>
+        )}
+      </span>
     </li>
   );
 }
 
-/** Chat home: accepted friends as conversations + shared-file history. */
+/** Chat home: conversation rail + shared-file library pane. */
 export default function ChatHome() {
   const [conversations, setConversations] = useState<Awaited<ReturnType<typeof fetchConversations>> | null>(null);
   const [shares, setShares] = useState<{ sent: ShareSummary[]; received: ShareSummary[] } | null>(null);
@@ -126,97 +132,84 @@ export default function ChatHome() {
   useEffect(() => { void load(); }, [load]);
 
   return (
-    <main style={{ padding: "clamp(22px,3.5vw,44px)", maxWidth: 860, marginInline: "auto" }}>
-      <motion.div initial={{ opacity: 0, y: 22 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-        <h1 className="font-display" style={{ fontSize: "clamp(30px,4vw,44px)", fontWeight: 740, letterSpacing: "-0.035em", lineHeight: 1.05 }}>Chat</h1>
-        <p style={{ marginTop: 10, fontSize: 14.5, color: "var(--muted)", maxWidth: 560, lineHeight: 1.6 }}>
-          Private 1:1 conversations with your friends. Shared files are stored copies in private storage — revoke them any time.
-        </p>
-      </motion.div>
+    <main className="ffchat-page">
+      <h1 className="ffchat-sr">Chat</h1>
+      <div className="ffchat-shell ffchat-shell--home">
+        <ConversationRail conversations={conversations} state={state} onRetry={() => void load()} />
 
-      {state === "loading" && (
-        <p role="status" style={{ marginTop: 22, display: "flex", gap: 10, alignItems: "center", color: "var(--muted)", fontSize: 14.5 }}>
-          <Loader2 size={18} style={{ animation: "spin 1s linear infinite" }} /> Loading conversations…
-        </p>
-      )}
-      {state === "error" && (
-        <p role="alert" style={{ marginTop: 22, fontSize: 14, color: "var(--muted)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          We couldn’t load your conversations right now.
-          <button onClick={() => void load()} className="btn btn-ghost" style={{ padding: "8px 14px", fontSize: 13 }}><RefreshCw size={14} /> Retry</button>
-        </p>
-      )}
+        <section className="ffchat-pane ffchat-homepane" aria-label="Shared files">
+          {state === "loading" && (
+            <div aria-hidden="true" style={{ display: "grid", gap: 18 }}>
+              <div className="ffchat-card" style={{ display: "grid", gap: 12 }}>
+                <div className="ffchat-skel" style={{ height: 16, width: 140 }} />
+                <div className="ffchat-skel" style={{ height: 12, width: "70%" }} />
+                <div className="ffchat-skel" style={{ height: 12, width: "52%" }} />
+              </div>
+              <div className="ffchat-card" style={{ display: "grid", gap: 12 }}>
+                <div className="ffchat-skel" style={{ height: 16, width: 110 }} />
+                <div className="ffchat-skel" style={{ height: 56 }} />
+                <div className="ffchat-skel" style={{ height: 56 }} />
+              </div>
+            </div>
+          )}
 
-      {state === "ready" && (
-        <>
-          <section aria-label="Conversations" style={{ marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: "clamp(20px,3vw,26px)" }}>
-            <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>Conversations</h2>
-            {conversations?.length ? (
-              <ul style={{ marginTop: 8, listStyle: "none", padding: 0 }}>
-                {conversations.map((c) => {
-                  const peer = c.peer;
-                  const name = peer?.displayName?.trim() || peer?.username || "Friend";
-                  return (
-                    <li key={peer?.id ?? name} style={{ borderBottom: "1px solid var(--line-soft, var(--line))" }}>
-                      <Link href={`/app/chat/${peer?.id ?? ""}`} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 2px", textDecoration: "none", color: "inherit" }}>
-                        <span style={{ position: "relative", flexShrink: 0 }}>
-                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(name)} size={42} fontSize={14} avatarId={peer?.avatarId} />
-                          {peer?.online && <span style={{ position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: "#12b76a", border: "2px solid var(--surface)" }} />}
-                        </span>
-                        <span style={{ flex: 1, minWidth: 0 }}>
-                          <span style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
-                            <span style={{ fontSize: 14.5, fontWeight: 680, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
-                            {c.unread > 0 && (
-                              <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "var(--blue)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{c.unread}</span>
-                            )}
-                          </span>
-                          <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                            {c.lastMessage ? c.lastMessage.preview || "…" : "Start the conversation"}
-                          </span>
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p style={{ marginTop: 10, fontSize: 14, color: "var(--muted)", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                <MessageCircle size={17} /> No friends yet — add one first, then your conversations will appear here.
-                <Link href="/app/friends" className="btn btn-dark" style={{ padding: "9px 15px", fontSize: 13 }}><UserPlus size={14} /> Find friends</Link>
+          {state === "error" && (
+            <div className="ffchat-card ffchat-welcome" role="alert">
+              <span className="ffchat-state-icon"><RefreshCw size={22} aria-hidden /></span>
+              <h2 className="font-display" style={{ fontSize: 18, fontWeight: 700 }}>We couldn’t load your chats</h2>
+              <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, maxWidth: 420 }}>
+                Check your connection and try again. Your conversations and shared files are stored privately — nothing is lost.
               </p>
-            )}
-          </section>
+              <button type="button" onClick={() => void load()} className="btn btn-dark" style={{ padding: "10px 17px", fontSize: 13.5 }}>
+                <RefreshCw size={14} /> Retry
+              </button>
+            </div>
+          )}
 
-          <section aria-label="Shared files" style={{ marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: "clamp(20px,3vw,26px)" }}>
-            <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>Shared files</h2>
-            <p style={{ marginTop: 8, fontSize: 13, color: "var(--muted)", lineHeight: 1.55 }}>
-              Shared files are private stored copies. Downloads use short-lived links; revoking deletes the stored copy.
-            </p>
-            {shares && (shares.sent.length || shares.received.length) ? (
-              <>
-                {shares.received.length > 0 && (
+          {state === "ready" && (
+            <>
+              {conversations && conversations.length > 0 && (
+                <div className="ffchat-card ffchat-welcome">
+                  <span className="ffchat-icon-tile"><MessageCircle size={26} aria-hidden /></span>
+                  <h2 className="font-display" style={{ fontSize: 19, fontWeight: 720, letterSpacing: "-0.02em" }}>Pick up where you left off</h2>
+                  <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, maxWidth: 420 }}>
+                    Select a conversation to open it. Messages, files, and read receipts stay private between you and your friend.
+                  </p>
+                </div>
+              )}
+
+              <div className="ffchat-card">
+                <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>Shared files</h2>
+                <p style={{ marginTop: 6, fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
+                  Shared files are private stored copies. Downloads use short-lived links; revoking deletes the stored copy.
+                </p>
+                {shares && (shares.sent.length || shares.received.length) ? (
                   <>
-                    <h3 style={{ marginTop: 16, fontSize: 14.5, fontWeight: 680 }}>Received</h3>
-                    <ul style={{ listStyle: "none", padding: 0 }}>
-                      {shares.received.map((s) => <ShareRow key={s.id} share={s} mine={false} onRevoked={() => void load()} />)}
-                    </ul>
+                    {shares.received.length > 0 && (
+                      <>
+                        <h3 style={{ marginTop: 18, fontSize: 14.5, fontWeight: 680 }}>Received</h3>
+                        <ul style={{ listStyle: "none", padding: 0, marginTop: 10, display: "grid", gap: 10 }}>
+                          {shares.received.map((s) => <ShareRow key={s.id} share={s} mine={false} onRevoked={() => void load()} />)}
+                        </ul>
+                      </>
+                    )}
+                    {shares.sent.length > 0 && (
+                      <>
+                        <h3 style={{ marginTop: 18, fontSize: 14.5, fontWeight: 680 }}>Sent</h3>
+                        <ul style={{ listStyle: "none", padding: 0, marginTop: 10, display: "grid", gap: 10 }}>
+                          {shares.sent.map((s) => <ShareRow key={s.id} share={s} mine={true} onRevoked={() => void load()} />)}
+                        </ul>
+                      </>
+                    )}
                   </>
+                ) : (
+                  <p style={{ marginTop: 10, fontSize: 14, color: "var(--muted)" }}>Nothing shared yet. Open a conversation and use the share button to send a private file copy.</p>
                 )}
-                {shares.sent.length > 0 && (
-                  <>
-                    <h3 style={{ marginTop: 16, fontSize: 14.5, fontWeight: 680 }}>Sent</h3>
-                    <ul style={{ listStyle: "none", padding: 0 }}>
-                      {shares.sent.map((s) => <ShareRow key={s.id} share={s} mine={true} onRevoked={() => void load()} />)}
-                    </ul>
-                  </>
-                )}
-              </>
-            ) : (
-              <p style={{ marginTop: 10, fontSize: 14, color: "var(--muted)" }}>Nothing shared yet. Open a conversation and use the share button to send a private file copy.</p>
-            )}
-            <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-          </section>
-        </>
-      )}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
