@@ -30,7 +30,7 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
   };
   return (
     <li style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", flexWrap: "wrap" }}>
-      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={36} fontSize={12} />
+      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={36} fontSize={12} avatarId={other?.avatarId} />
       <span style={{ flex: 1, minWidth: 180 }}>
         <span style={{ display: "block", fontSize: 14, fontWeight: 650 }}>{share.filename}</span>
         <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
@@ -105,7 +105,7 @@ export default function ChatHome() {
                     <li key={peer?.id ?? name} style={{ borderBottom: "1px solid var(--line-soft, var(--line))" }}>
                       <Link href={`/app/chat/${peer?.id ?? ""}`} style={{ display: "flex", gap: 12, alignItems: "center", padding: "12px 2px", textDecoration: "none", color: "inherit" }}>
                         <span style={{ position: "relative", flexShrink: 0 }}>
-                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(name)} size={42} fontSize={14} />
+                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(name)} size={42} fontSize={14} avatarId={peer?.avatarId} />
                           {peer?.online && <span style={{ position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: "#12b76a", border: "2px solid var(--surface)" }} />}
                         </span>
                         <span style={{ flex: 1, minWidth: 0 }}>

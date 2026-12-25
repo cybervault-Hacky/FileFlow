@@ -295,7 +295,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             title="View profile"
             style={{ borderRadius: 999, textDecoration: "none", flexShrink: 0, display: "inline-flex" }}
           >
-            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} />
+            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} avatarId={profile?.avatar_id} />
           </Link>
           <a href="#upload" className="btn btn-dark" style={{ padding: "13px 20px", fontSize: 14 }}>
             <Upload size={16} /> Upload

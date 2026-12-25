@@ -220,7 +220,7 @@ export function ChatThread({
     <main style={{ padding: "clamp(18px,3vw,36px)", maxWidth: 860, marginInline: "auto", display: "flex", flexDirection: "column", minHeight: "calc(100dvh - 40px)" }}>
       <motion.header initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
         <span style={{ position: "relative" }}>
-          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={46} fontSize={15} />
+          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={46} fontSize={15} avatarId={peer?.avatarId} />
           {peer?.online && <span style={{ position: "absolute", right: -1, bottom: -1, width: 12, height: 12, borderRadius: 999, background: "#12b76a", border: "2px solid var(--surface)" }} />}
         </span>
         <span style={{ flex: 1, minWidth: 140 }}>

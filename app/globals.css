@@ -408,6 +408,36 @@ img, svg { display: block; }
 .mem-badge-sm { font-size: 10px; padding: 3px 9px; gap: 4px; }
 .mem-badge-md { font-size: 11.5px; padding: 5px 13px; }
 
+/* ---------- avatar collection patterns (lib/membership/avatars) ----------
+   CSS-only pattern overlays on the avatar core. Motion is disabled under
+   prefers-reduced-motion below; patterns stay visible as static texture. */
+.av-core { position: relative; overflow: hidden; }
+.av-label { position: relative; z-index: 1; }
+.av-pattern { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.avp-aurora {
+  background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.38) 48%, transparent 64%);
+  background-size: 230% 230%;
+  animation: av-sheen 5s ease-in-out infinite;
+}
+.avp-orbit {
+  background: conic-gradient(from 0deg, transparent 0deg 76%, rgba(255,255,255,.6) 88%, transparent 100%);
+  animation: av-spin 7s linear infinite;
+}
+.avp-prism {
+  background: conic-gradient(from 210deg at 72% 18%, transparent 0deg, rgba(255,255,255,.3) 70deg, transparent 155deg);
+}
+.avp-eclipse {
+  background: radial-gradient(circle at 78% 20%, rgba(255,255,255,.55), transparent 36%);
+}
+.avp-crest { box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), inset 0 0 0 5px rgba(122,85,20,.35); }
+.avp-halo { box-shadow: inset 0 0 12px 2px rgba(45,212,191,.6); }
+.avp-onyx { box-shadow: inset 0 0 0 2px rgba(243,229,192,.65); }
+@keyframes av-sheen { 0%,100% { background-position: 125% 0; } 50% { background-position: -25% 0; } }
+@keyframes av-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .avp-aurora, .avp-orbit { animation: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mem-avatar-ring::before,
   .mem-avatar-aura,

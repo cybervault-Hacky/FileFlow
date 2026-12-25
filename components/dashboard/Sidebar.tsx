@@ -171,7 +171,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           title="View profile"
           style={{ display: "flex", alignItems: "center", gap: 11, flex: 1, minWidth: 0, color: "inherit", textDecoration: "none", borderRadius: 12, padding: "2px 4px", margin: "-2px -4px" }}
         >
-          <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={38} fontSize={13} />
+          <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={38} fontSize={13} avatarId={profile?.avatar_id} />
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>
