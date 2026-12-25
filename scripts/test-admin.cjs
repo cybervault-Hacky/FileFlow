@@ -174,4 +174,23 @@ check("stats are genuine: overview RPC counts real tables, UI renders them direc
   assert.ok(!/Math\.random/.test(ui), "no fabricated numbers in UI");
 });
 
+check("real-data only: failures show retryable unavailable states, never fabricated values", () => {
+  const ui = read("components/admin/DeveloperControlCenter.tsx");
+  assert.ok(ui.includes("setLoadFailed"), "overview failure leaves the spinner for an honest error state");
+  assert.ok(ui.includes("TabErrorCard"), "per-tab unavailable cards");
+  assert.ok(ui.includes("unavailable right now"), "unavailable copy");
+  assert.ok(ui.includes("Retry"), "retry affordance");
+  assert.ok(ui.includes("setUsersError") && ui.includes("setGrantsError") && ui.includes("setAuditError"), "list loaders surface errors");
+  // No QA/sample fixtures may ship in the production component.
+  for (const canned of ["Priya", "Arjun", "Sneha", "Rahul", "1,284", "42,137", "example.com", "QA2026CD"]) {
+    assert.ok(!ui.includes(canned), "no canned fixture in shipped UI: " + canned);
+  }
+  assert.ok(!/Math\.random/.test(ui), "no fabricated numbers");
+  const redeemUi = read("components/settings/RedeemSection.tsx");
+  assert.ok(redeemUi.includes('postJson("/api/redeem/claim"'), "claim posts to the real API");
+  assert.ok(redeemUi.includes('postJson("/api/redeem/codes"'), "create posts to the real API");
+  assert.ok(redeemUi.includes('postJson("/api/redeem/codes/disable"'), "disable posts to the real API");
+  assert.ok(redeemUi.includes("body.ok === true"), "success shown only on server-confirmed ok");
+});
+
 console.log(`All ${passed} admin checks passed.`);

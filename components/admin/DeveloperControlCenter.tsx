@@ -479,6 +479,23 @@ function Pager({ page, totalPages, total, onPage }: { page: number; totalPages: 
   );
 }
 
+function TabErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div style={{ ...cardStyle, textAlign: "center", padding: "38px 28px" }}>
+      <p role="alert" style={{ fontSize: 15, fontWeight: 700, color: "#b91c1c", margin: "0 0 8px" }}>
+        {message}
+      </p>
+      <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.65, margin: "0 auto 20px", maxWidth: 440 }}>
+        This data only comes from the live database, so nothing is shown in its place.
+        Check your connection and try again.
+      </p>
+      <button onClick={onRetry} className="btn btn-dark" style={{ padding: "11px 24px", fontSize: 14 }}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
 function ConfirmButton({
   label,
   confirmLabel,
@@ -546,6 +563,11 @@ export default function DeveloperControlCenter() {
   const { user } = useAuth();
   const [tab, setTab] = useState<TabId>("overview");
   const [denied, setDenied] = useState<boolean | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [usersError, setUsersError] = useState<string | null>(null);
+  const [grantsError, setGrantsError] = useState<string | null>(null);
+  const [restrictionsError, setRestrictionsError] = useState<string | null>(null);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [stats, setStats] = useState<OverviewData | null>(null);
   const [banner, setBanner] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -593,10 +615,15 @@ export default function DeveloperControlCenter() {
     }
     if (res.status === 200 && res.data) {
       setDenied(false);
+      setLoadFailed(false);
       setStats(res.data);
       return true;
     }
-    setBanner({ kind: "error", text: res.message ?? "Could not load platform statistics." });
+    // Honest failure: clear the spinner into an unavailable state with
+    // retry — never fabricate statistics or pretend success.
+    setDenied(false);
+    setLoadFailed(true);
+    setBanner({ kind: "error", text: res.message ?? "Could not load platform statistics. Please retry." });
     return false;
   }, []);
 
@@ -612,27 +639,42 @@ export default function DeveloperControlCenter() {
         pageSize: "20",
       });
       const res = await adminApi<ListEnvelope<UserRow>>(`/api/admin/users?${qs.toString()}`);
-      if (res.status === 200 && res.data) setUsersData(res.data);
-      else if (res.status === 403) setDenied(true);
+      if (res.status === 200 && res.data) {
+        setUsersData(res.data);
+        setUsersError(null);
+      } else if (res.status === 403) setDenied(true);
+      else setUsersError(res.message ?? "Could not load users. Please retry.");
     },
     [search, tierFilter, verifiedFilter, statusFilter, sortFilter]
   );
 
   const loadGrants = useCallback(async (page: number) => {
     const res = await adminApi<ListEnvelope<GrantRow>>(`/api/admin/memberships?page=${page}&pageSize=20`);
-    if (res.status === 200 && res.data) setGrantsData(res.data);
+    if (res.status === 200 && res.data) {
+      setGrantsData(res.data);
+      setGrantsError(null);
+    } else if (res.status === 403) setDenied(true);
+    else setGrantsError(res.message ?? "Could not load memberships. Please retry.");
   }, []);
 
   const loadRestrictions = useCallback(async () => {
     const res = await adminApi<RestrictionsData>("/api/admin/moderation?page=1&pageSize=20");
-    if (res.status === 200 && res.data) setRestrictionsData(res.data);
+    if (res.status === 200 && res.data) {
+      setRestrictionsData(res.data);
+      setRestrictionsError(null);
+    } else if (res.status === 403) setDenied(true);
+    else setRestrictionsError(res.message ?? "Could not load moderation data. Please retry.");
   }, []);
 
   const loadAudit = useCallback(async (page: number, action: string) => {
     const qs = new URLSearchParams({ page: String(page), pageSize: "20" });
     if (action !== "all") qs.set("action", action);
     const res = await adminApi<ListEnvelope<AuditRow>>(`/api/admin/audit-logs?${qs.toString()}`);
-    if (res.status === 200 && res.data) setAuditData(res.data);
+    if (res.status === 200 && res.data) {
+      setAuditData(res.data);
+      setAuditError(null);
+    } else if (res.status === 403) setDenied(true);
+    else setAuditError(res.message ?? "Could not load audit logs. Please retry.");
   }, []);
 
   const loadDetail = useCallback(async (id: string) => {
@@ -834,6 +876,12 @@ export default function DeveloperControlCenter() {
       </div>
 
       {/* ---------------------------------------------------------- OVERVIEW */}
+      {tab === "overview" && loadFailed && !stats && (
+        <TabErrorCard
+          message="Platform statistics are unavailable right now."
+          onRetry={() => void loadOverview()}
+        />
+      )}
       {tab === "overview" && stats && p && m && a && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 16 }}>
@@ -891,7 +939,10 @@ export default function DeveloperControlCenter() {
       )}
 
       {/* ---------------------------------------------------------- USERS */}
-      {tab === "users" && (
+      {tab === "users" && usersError && !usersData && (
+        <TabErrorCard message={usersError} onRetry={() => void loadUsers(usersPage)} />
+      )}
+      {tab === "users" && !(usersError && !usersData) && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div style={cardStyle}>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -995,7 +1046,10 @@ export default function DeveloperControlCenter() {
       )}
 
       {/* ---------------------------------------------------------- MEMBERSHIPS */}
-      {tab === "memberships" && (
+      {tab === "memberships" && grantsError && !grantsData && (
+        <TabErrorCard message={grantsError} onRetry={() => void loadGrants(grantsPage)} />
+      )}
+      {tab === "memberships" && !(grantsError && !grantsData) && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div style={cardStyle}>
             <Eyebrow>Manually granted memberships</Eyebrow>
@@ -1067,7 +1121,10 @@ export default function DeveloperControlCenter() {
       )}
 
       {/* ---------------------------------------------------------- MODERATION */}
-      {tab === "moderation" && (
+      {tab === "moderation" && restrictionsError && !restrictionsData && (
+        <TabErrorCard message={restrictionsError} onRetry={() => void loadRestrictions()} />
+      )}
+      {tab === "moderation" && !(restrictionsError && !restrictionsData) && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div style={cardStyle}>
             <Eyebrow>Currently restricted accounts</Eyebrow>
@@ -1136,6 +1193,12 @@ export default function DeveloperControlCenter() {
       )}
 
       {/* ---------------------------------------------------------- ANALYTICS */}
+      {tab === "analytics" && loadFailed && !stats && (
+        <TabErrorCard
+          message="Analytics are unavailable right now."
+          onRetry={() => void loadOverview()}
+        />
+      )}
       {tab === "analytics" && stats && p && m && a && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div style={{ ...cardStyle }}>
@@ -1217,7 +1280,10 @@ export default function DeveloperControlCenter() {
       )}
 
       {/* ---------------------------------------------------------- AUDIT */}
-      {tab === "audit" && (
+      {tab === "audit" && auditError && !auditData && (
+        <TabErrorCard message={auditError} onRetry={() => void loadAudit(auditPage, auditAction)} />
+      )}
+      {tab === "audit" && !(auditError && !auditData) && (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
           <div style={cardStyle}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
