@@ -2,7 +2,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid,
   Layers,
@@ -15,6 +15,8 @@ import {
   Upload,
   ArrowUpRight,
   LogOut,
+  Users,
+  MessageCircle,
 } from "lucide-react";
 import Logo from "../layout/Logo";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -22,6 +24,7 @@ import { initialsFor } from "@/lib/supabase/profile";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 import { useMembership } from "@/components/membership/useMembership";
+import { fetchSocialCounts, type SocialCounts } from "@/lib/social/client";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
@@ -29,13 +32,32 @@ const NAV = [
   { label: "Image Tools", href: "/app?tools=image#tools", icon: ImageIcon },
   { label: "PDF Tools", href: "/app?tools=pdf#tools", icon: FileText },
   { label: "Recent Files", href: "/app#recent", icon: Clock },
+  { label: "Friends", href: "/app/friends", icon: Users },
+  { label: "Chat", href: "/app/chat", icon: MessageCircle },
   { label: "Settings", href: "/app/settings", icon: Settings },
 ];
 
 function NavList({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const [counts, setCounts] = useState<SocialCounts | null>(null);
+  /* Genuine badges only: pending friend requests / unread messages from
+     the server (polled; zero hides the badge entirely). */
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    const load = () => { void fetchSocialCounts().then((c) => { if (alive && c) setCounts(c); }); };
+    load();
+    const id = window.setInterval(load, 30_000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, [user]);
+  const badgeFor = (label: string): number =>
+    label === "Friends" ? counts?.pendingRequests ?? 0 :
+    label === "Chat" ? counts?.unreadMessages ?? 0 : 0;
   const isActive = (label: string) => {
     if (label === "Settings") return pathname === "/app/settings";
+    if (label === "Friends") return pathname === "/app/friends";
+    if (label === "Chat") return pathname.startsWith("/app/chat");
     if (label === "Overview") return pathname === "/app";
     return false;
   };
@@ -72,7 +94,11 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
           >
             <Icon size={18} style={{ color: active ? "#7ea2ff" : "var(--muted)" }} />
             {item.label}
-            {active && <span style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: 999, background: "var(--blue)" }} />}
+            {badgeFor(item.label) > 0 ? (
+              <span style={{ marginLeft: "auto", minWidth: 20, height: 20, padding: "0 6px", borderRadius: 999, background: "var(--blue)", color: "#fff", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                {badgeFor(item.label)}
+              </span>
+            ) : active && <span style={{ marginLeft: "auto", width: 6, height: 6, borderRadius: 999, background: "var(--blue)" }} />}
           </Link>
         );
       })}
