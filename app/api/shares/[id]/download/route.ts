@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { verifySharePassword } from "@/lib/social/share-security";
+import {
+  nextPasswordFailureState, passwordLockActive, passwordRetryAfterMinutes,
+} from "@/lib/social/share-policy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +21,8 @@ interface ShareRow {
   download_count: number | null;
   password_hash: string | null;
   password_salt: string | null;
+  password_failed_attempts: number | null;
+  password_locked_until: string | null;
 }
 
 const REASON_MESSAGES: Record<string, string> = {
@@ -25,6 +30,7 @@ const REASON_MESSAGES: Record<string, string> = {
   expired: "This share has expired.",
   download_limit_reached: "This share’s download limit has been reached.",
   not_found: "That share wasn’t found.",
+  not_ready: "This share isn’t ready to download yet.",
 };
 
 /**
@@ -53,7 +59,7 @@ async function issueDownload(request: Request, id: string, isPost: boolean) {
   const { data: share, error } = await admin
     .from("file_shares")
     .select(
-      "sender_id, recipient_id, storage_path, status, mime_type, filename, expires_at, max_downloads, download_count, password_hash, password_salt"
+      "sender_id, recipient_id, storage_path, status, mime_type, filename, expires_at, max_downloads, download_count, password_hash, password_salt, password_failed_attempts, password_locked_until"
     )
     .eq("id", id)
     .maybeSingle();
@@ -76,13 +82,57 @@ async function issueDownload(request: Request, id: string, isPost: boolean) {
     if (!suppliedPassword) {
       return NextResponse.json({ code: "password_required", ...meta }, { status: 401 });
     }
+    if (passwordLockActive(s.password_locked_until)) {
+      return NextResponse.json(
+        {
+          code: "password_locked",
+          message: "Too many incorrect password attempts — this share’s password is temporarily locked. Please try again in a few minutes.",
+          retryAfterMinutes: passwordRetryAfterMinutes(s.password_locked_until),
+          ...meta,
+        },
+        { status: 429 }
+      );
+    }
     const ok = await verifySharePassword(
       suppliedPassword,
       s.password_salt as string,
       s.password_hash as string
     );
     if (!ok) {
+      const next = nextPasswordFailureState(s.password_failed_attempts);
+      try {
+        await admin
+          .from("file_shares")
+          .update({
+            password_failed_attempts: next.failedAttempts,
+            password_locked_until: next.lockedUntil,
+          })
+          .eq("id", id);
+      } catch {
+        // Throttle bookkeeping is best-effort; the rejection still stands.
+      }
+      if (next.lockedUntil) {
+        return NextResponse.json(
+          {
+            code: "password_locked",
+            message: "Too many incorrect password attempts — this share’s password is now locked for 15 minutes.",
+            retryAfterMinutes: passwordRetryAfterMinutes(next.lockedUntil),
+            ...meta,
+          },
+          { status: 429 }
+        );
+      }
       return NextResponse.json({ code: "invalid_password", message: "That password doesn’t match this share.", ...meta }, { status: 403 });
+    }
+    if ((s.password_failed_attempts ?? 0) > 0 || s.password_locked_until) {
+      try {
+        await admin
+          .from("file_shares")
+          .update({ password_failed_attempts: 0, password_locked_until: null })
+          .eq("id", id);
+      } catch {
+        // Best-effort reset only.
+      }
     }
   }
 

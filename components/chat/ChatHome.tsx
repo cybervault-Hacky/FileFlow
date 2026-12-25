@@ -25,6 +25,9 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
   const other = share.other;
   const name = other?.displayName?.trim() || other?.username || "Friend";
   const active = share.status === "active";
+  // Sender may still preview/download at the recipient limit (server
+  // allows it, consumes nothing); recipients may not.
+  const canDownload = active || (mine && share.status === "limit_reached");
   const needsPassword = Boolean(share.passwordProtected && !mine);
   const statusLabel =
     share.status === "active"
@@ -33,7 +36,9 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
         ? "Expired"
         : share.status === "limit_reached"
           ? "Download limit reached"
-          : "Revoked";
+          : share.status === "uploading"
+            ? "Uploading…"
+            : "Revoked";
   const controlsLabel = [
     share.expiresAt ? `expires ${DateLabel(share.expiresAt)}` : null,
     share.maxDownloads != null ? `${share.downloadCount}/${share.maxDownloads} downloads` : null,
@@ -67,7 +72,7 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
         </span>
         <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
           {mine ? `Sent to ${name}` : `From ${name}`} · {formatBytes(share.sizeBytes)} · {DateLabel(share.createdAt)} · {statusLabel}
-          {active && controlsLabel ? ` · ${controlsLabel}` : ""}
+          {canDownload && controlsLabel ? ` · ${controlsLabel}` : ""}
         </span>
         {active && needsPassword && (
           <span style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -86,12 +91,12 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
           <span role="alert" style={{ display: "block", marginTop: 6, fontSize: 12, color: "#b3261e" }}>{shareError}</span>
         )}
       </span>
-      {active && (
+      {canDownload && (
         <button onClick={() => void open()} disabled={busy} style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 13px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 600, color: "var(--ink-2)", cursor: "pointer" }}>
           {busy ? <Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> : <Download size={14} />} Download
         </button>
       )}
-      {mine && active && (
+      {mine && canDownload && (
         <button onClick={async () => { if (window.confirm("Revoke this share? The stored copy will be deleted and downloads will stop.")) { await revokeShare(share.id); onRevoked(); } }}
           style={{ display: "inline-flex", gap: 6, alignItems: "center", padding: "8px 13px", borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", fontSize: 12.5, fontWeight: 600, color: "#b42318", cursor: "pointer" }}>
           <X size={14} /> Revoke

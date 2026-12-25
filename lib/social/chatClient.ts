@@ -144,6 +144,8 @@ export async function requestShareDownload(
     const messages: Record<string, string> = {
       password_required: "This share is password-protected — enter the password the sender gave you.",
       invalid_password: "That password doesn’t match this share.",
+      password_locked: "Too many incorrect password attempts — this share’s password is temporarily locked. Try again in a few minutes.",
+      not_ready: "This share isn’t ready to download yet.",
       expired: "This share has expired.",
       revoked: "This share was revoked by the sender.",
       download_limit_reached: "This share’s download limit has been reached.",

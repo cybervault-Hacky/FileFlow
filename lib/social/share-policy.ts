@@ -75,7 +75,7 @@ export function parseShareControls(
   return { expiresAt: expiryDateForHours(hours, now), maxDownloads, password };
 }
 
-export type ShareEffectiveStatus = "active" | "revoked" | "expired" | "limit_reached";
+export type ShareEffectiveStatus = "active" | "uploading" | "revoked" | "expired" | "limit_reached";
 
 export function effectiveShareStatus(row: {
   status: string;
@@ -86,6 +86,7 @@ export function effectiveShareStatus(row: {
   if (row.status === "revoked") return "revoked";
   if (row.status === "expired") return "expired";
   if (row.expires_at && new Date(row.expires_at).getTime() <= now.getTime()) return "expired";
+  if (row.status === "uploading") return "uploading";
   if (
     row.max_downloads != null &&
     Number(row.download_count ?? 0) >= Number(row.max_downloads)
@@ -93,4 +94,45 @@ export function effectiveShareStatus(row: {
     return "limit_reached";
   }
   return "active";
+}
+
+
+/**
+ * Password-attempt throttling (server-enforced in the download route):
+ * after PASSWORD_MAX_FAILED_ATTEMPTS failures the share's password is
+ * locked for PASSWORD_LOCK_MINUTES and the counter resets, so a legit
+ * recipient gets a fresh set of attempts once the lock lapses.
+ */
+export const PASSWORD_MAX_FAILED_ATTEMPTS = 5;
+export const PASSWORD_LOCK_MINUTES = 15;
+
+export function passwordLockActive(
+  lockedUntil: string | null | undefined,
+  now: Date = new Date()
+): boolean {
+  return Boolean(lockedUntil && new Date(lockedUntil).getTime() > now.getTime());
+}
+
+export function passwordRetryAfterMinutes(
+  lockedUntil: string | null | undefined,
+  now: Date = new Date()
+): number {
+  if (!lockedUntil) return 0;
+  const ms = new Date(lockedUntil).getTime() - now.getTime();
+  return ms > 0 ? Math.ceil(ms / 60000) : 0;
+}
+
+/** Failure-bookkeeping for one wrong password attempt. */
+export function nextPasswordFailureState(
+  currentAttempts: number | null | undefined,
+  now: Date = new Date()
+): { failedAttempts: number; lockedUntil: string | null } {
+  const next = Math.max(0, Math.floor(Number(currentAttempts ?? 0) || 0)) + 1;
+  if (next >= PASSWORD_MAX_FAILED_ATTEMPTS) {
+    return {
+      failedAttempts: 0,
+      lockedUntil: new Date(now.getTime() + PASSWORD_LOCK_MINUTES * 60000).toISOString(),
+    };
+  }
+  return { failedAttempts: next, lockedUntil: null };
 }

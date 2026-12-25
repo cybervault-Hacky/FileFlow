@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { randomUUID } from "node:crypto";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { assertAcceptedFriends, sanitizeFilename, SHARE_MIME_ALLOWLIST, shareLimits } from "@/lib/social/chat";
@@ -10,8 +11,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 function storagePath(userId: string): string {
-  const rand = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  return `${userId}/shares/${rand}`;
+  return `${userId}/shares/${randomUUID()}`;
 }
 
 /**

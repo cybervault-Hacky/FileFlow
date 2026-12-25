@@ -6,6 +6,12 @@
 --     requests can't race past the limit.
 --   * optional share password: only a scrypt salt+hash are stored
 --     (see lib/social/share-security.ts); plaintext never touches the DB.
+--   * password attempts are throttled: 5 failures lock password entry
+--     for 15 minutes (`password_failed_attempts`/`password_locked_until`,
+--     enforced by the download route; helpers in share-policy.ts).
+--   * QA pass (pre-application): the consume RPC now denies any
+--     non-'active' status ('uploading' -> 'not_ready'), and all direct
+--     authenticated storage policies on the bucket are dropped.
 --   * `revoked_at` — the revoke route already writes it; this adds the
 --     column it always expected.
 --   * direct authenticated reads of the private bucket are removed:
@@ -20,12 +26,17 @@ alter table public.file_shares
   add column if not exists download_count int not null default 0
     check (download_count >= 0),
   add column if not exists last_downloaded_at timestamptz,
-  add column if not exists revoked_at timestamptz;
+  add column if not exists revoked_at timestamptz,
+  add column if not exists password_failed_attempts int not null default 0
+    check (password_failed_attempts >= 0),
+  add column if not exists password_locked_until timestamptz;
 
 comment on column public.file_shares.password_hash is 'scrypt hash (hex) of the optional share password — never plaintext.';
 comment on column public.file_shares.password_salt is '32-hex-char random salt for password_hash.';
 comment on column public.file_shares.max_downloads is 'Recipient download limit; null = unlimited until expiry.';
 comment on column public.file_shares.download_count is 'Recipient downloads consumed via ff_consume_file_share_download.';
+comment on column public.file_shares.password_failed_attempts is 'Consecutive failed password attempts (reset on success/lock).';
+comment on column public.file_shares.password_locked_until is 'Password entry locked until this time after too many failures.';
 
 create or replace function public.ff_consume_file_share_download(p_share_id uuid, p_actor uuid)
 returns jsonb
@@ -57,6 +68,10 @@ begin
     update public.file_shares set status = 'expired'
       where id = r.id and status <> 'expired';
     v_reason := 'expired';
+  elsif r.status <> 'active' then
+    -- 'uploading' (or any unexpected status): never hand out bytes for a
+    -- share that is not fully active.
+    v_reason := 'not_ready';
   elsif r.recipient_id = p_actor
         and r.max_downloads is not null
         and v_count >= r.max_downloads then
@@ -89,5 +104,11 @@ revoke all on function public.ff_consume_file_share_download(uuid, uuid) from pu
 grant execute on function public.ff_consume_file_share_download(uuid, uuid) to service_role;
 
 -- Bytes only via API-minted signed URLs (service role bypasses RLS);
--- no direct authenticated storage reads that could skip the checks.
+-- no direct authenticated storage access that could skip the checks.
+-- The app never touches this bucket through the authenticated client
+-- (upload/revoke go through the service role), so the vestigial
+-- upload/delete policies — which expected 'uploading' rows the app no
+-- longer creates — are dropped along with the read policy.
 drop policy if exists "shared-files read participants" on storage.objects;
+drop policy if exists "shared-files upload sender" on storage.objects;
+drop policy if exists "shared-files delete sender" on storage.objects;

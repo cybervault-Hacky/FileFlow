@@ -37,7 +37,13 @@ function AttachmentCard({
   const [password, setPassword] = useState("");
   const [shareError, setShareError] = useState<string | null>(null);
   const isImage = attachment.mime_type.startsWith("image/");
-  const unavailable = attachment.status !== "active";
+  const unavailable =
+    attachment.status === "revoked" ||
+    attachment.status === "expired" ||
+    attachment.status === "uploading" ||
+    // At the recipient limit the sender may still preview their own copy
+    // (the server allows it and consumes nothing for the sender).
+    (attachment.status === "limit_reached" && !isSender);
   const needsPassword = Boolean(attachment.password_protected && !isSender);
   const statusLabel =
     attachment.status === "revoked"
@@ -45,8 +51,12 @@ function AttachmentCard({
       : attachment.status === "expired"
         ? "Expired"
         : attachment.status === "limit_reached"
-          ? "Download limit reached"
-          : "Private share";
+          ? isSender
+            ? "Limit reached · your copy available"
+            : "Download limit reached"
+          : attachment.status === "uploading"
+            ? "Uploading…"
+            : "Private share";
   const expiresLabel = attachment.expires_at
     ? ` · expires ${new Date(attachment.expires_at).toLocaleDateString([], { day: "numeric", month: "short" })}`
     : "";

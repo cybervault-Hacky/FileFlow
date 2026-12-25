@@ -143,6 +143,134 @@ are the previously documented Free/paid split).
 - **Sharing**: server-side Node runtime (scrypt needs the Node crypto
   APIs already used by API routes); no client changes to storage model.
 
+## Final QA audit — 2026-12-25 (Phase A + Phase B)
+
+Scope: full code/security audit of PR #7 (`arena/8bd1ea06-fileflow`). Fixes
+landed on this branch only; nothing merged, deployed, or applied to
+production. Regression totals after fixes: **185/185** (172 prior + 13
+Phase B), `tsc --noEmit` clean, production build passes.
+
+### Browser QA — NOT RUN (environment limitation, stated plainly)
+
+This sandbox has **no browser binary** (no Chromium/Chrome/Firefox, no
+Playwright/Puppeteer caches, no Chromium system libraries — `ldconfig`
+shows no libnss3/libatk/libgbm) and egress is restricted to an allowlist
+(github/npm/pypi): jsDelivr, Playwright CDN and Google storage all return
+`000`. A real-browser pass at 1440/1024/768/390/360px, with screenshots
+and interactive media tests (video recording, PDF.js canvas rasterization,
+Tesseract browser worker, drag interactions), therefore **could not be
+executed here and is not claimed**. Substituted evidence: unit/integration
+suites (incl. a real Tesseract.js recognition run in Node), production
+build + HTTP/SSR smoke (all routes 200; unauthenticated API gates 401;
+sitemap 17 URLs), and the static analyses below. **A manual real-browser
+QA pass is required before merge** — checklist: the five viewports above;
+Bulk/Editor/Inspector/ZIP/PDF-Editor happy + error paths; one short video
+with audio and one without (export plays back; MP4 vs WebM honesty);
+image OCR + multi-page scanned PDF (page labels, empty/rotated/low-res
+pages, .txt download); workflow execution incl. mid-chain failure +
+cancel; sharing expiry/limit/password/revoke flows with two real accounts.
+
+### Defects found and fixed in this audit
+
+1. **Password brute-force throttling (security).** The download route
+   verified passwords with no attempt limit. Now: 5 failures lock password
+   entry for 15 minutes (429 `password_locked`), counter resets on success
+   (`password_failed_attempts`/`password_locked_until` columns, helpers in
+   `lib/social/share-policy.ts`, enforced server-side in the download
+   route; failed attempts never consume downloads). Covered by new unit +
+   wiring tests.
+2. **Non-active shares could pass the consume RPC (latent security).**
+   `ff_consume_file_share_download` only denied revoked/expired, so an
+   `'uploading'` row would have been downloadable. The app never creates
+   such rows today (inserts go straight to `'active'` after upload), but
+   the RPC now denies every non-`'active'` status (`not_ready`), and
+   `effectiveShareStatus` reports `'uploading'` honestly instead of
+   `'active'`.
+3. **Weak storage-path randomness (hardening).** Share object paths used
+   `Math.random()`; now `crypto.randomUUID()` (paths are capability-less
+   behind the private bucket, but there is no reason for weak randomness).
+4. **Revoke could fake success.** The revoke route ignored DB update
+   errors and always returned `{status:"revoked"}`. It now returns
+   `revoke_failed` (500) on failure and only then deletes the object.
+5. **Vestigial storage policies (least privilege).** The Phase B migration
+   now also drops `shared-files upload sender` / `shared-files delete
+   sender` (they expected `'uploading'` rows; the app only ever uses the
+   service role). All direct authenticated bucket access is gone.
+6. **Sender locked out of own share at recipient limit (UI/server
+   mismatch).** The server allows sender preview without consuming the
+   limit, but Chat hid the download when the effective status was
+   `limit_reached`. Both chat surfaces now allow sender preview at the
+   limit (label says so honestly); recipients remain blocked.
+
+### Verified sound (no change needed)
+
+- **Expiry**: enforced server-side in the RPC (`expires_at <= now()` →
+  denied + lazily flipped to `expired`); upload accepts only
+  1h/24h/7d/30d; thread/list surfaces compute the same effective status.
+- **Download limits**: row-locked (`SELECT … FOR UPDATE`) atomic consume;
+  concurrent requests serialize and cannot overrun; sender previews and
+  failed/unauthorized attempts consume nothing; non-participants get the
+  same 404 as missing shares (no existence oracle).
+- **Passwords**: scrypt (Node defaults, 64-byte key, 16-byte random salt),
+  timing-safe compare, salt+hash only in DB, boolean-only in every API
+  response, never logged (no `console.*` in share routes), never in URLs.
+- **Revocation/authorization**: sender-only revoke deletes the object;
+  signed URLs (60s) are minted only after participant + expiry + password
+  + limit gates; previously minted URLs expire within 60s by design;
+  bucket created `public=false`; no client code touches `shared-files`
+  directly (service role only).
+- **Credits/membership**: quote route re-verifies developer/paid status
+  and recomputes Free cost server-side from a sanitized workload with
+  balance checks; reserve/settle/refund unchanged. Tier batch file-count
+  limits (Free 10/Pro 50/Team 100) remain **client-presented** by design
+  with credit balance + workload caps as the server backstop — a Free
+  account cannot run a batch it cannot pay for.
+- **OCR assets**: versions pinned and matched — `tesseract.js@5.1.1` +
+  `tesseract.js-core@5.1.1` (installed versions verified identical) and
+  `pdfjs-dist@6.5.438`; URL construction verified against the installed
+  `getCore.js` (directory corePath + `/tesseract-core-lstm.wasm.js`);
+  English traineddata self-hosted. CDN unreachability surfaces as an
+  honest error with retry in the workspace.
+- **Performance/cleanup**: OCR engine code is a lazy async chunk
+  (not in the tools page initial files; landing First Load JS 253 kB
+  unchanged); no `SUPABASE_SERVICE_ROLE_KEY` string anywhere in client
+  chunks; object-URL revoke call sites ≥ create call sites in all new
+  workspaces; video recorder/Raf/AudioContext cleanup present; OCR
+  worker terminated in `finally` (cancel-safe).
+
+### Known pre-existing limitations (unchanged by this audit, flagged)
+
+- **`file-converter` routes to the legacy labeled simulation workspace**
+  (the only one of 16 tools without a real engine): it shows fake progress
+  but states plainly in-UI "Local simulation only — no conversion happens
+  yet", charges no credits, records no history, offers no download, and
+  links to the real tools. Preserved per this audit's "preserve approved
+  UI" rule; wiring it to the real image engine deserves its own approved
+  change + browser QA.
+- GET on the download endpoint consumes a recipient download (back-compat
+  for unprotected shares); the UI uses POST.
+- Previously issued signed URLs remain valid for up to 60s after revoke
+  (inherent to signed URLs; documented in-tool).
+
+### Migration safety review — `20261232000000_share_controls.sql` (UNAPPLIED)
+
+Additive only: 4 new nullable/defaulted columns (`password_hash`,
+`password_salt`, `max_downloads`, `password_failed_attempts`,
+`password_locked_until` + `download_count`, `last_downloaded_at`,
+`revoked_at`), one `SECURITY DEFINER` function with pinned
+`search_path`, revoked from `public`/`anon`/`authenticated` and granted
+to `service_role` only, and three `drop policy if exists` statements.
+No tables/columns dropped, no data rewritten; existing shares keep
+working (`download_count=0`, unlimited, no password) — with one intended
+behavior change: expiry is now enforced, so shares already past
+`expires_at` flip to `expired` on first access. Rollback: re-create the
+three storage policies from `20261226000000` and drop the function +
+columns (all additive, so rollback is clean). **Deploy procedure (run
+only on explicit approval, execute in this order):**
+`supabase link --project-ref dtcmuvqhkxvubsoihike` then
+`supabase db push` (or paste the file into the Dashboard SQL editor) —
+**before** deploying code that calls the RPC. Not executed in this audit.
+
 ## Preservation checklist
 
 Landing page, Android hero, sidebar/animations, dashboard, settings, auth,

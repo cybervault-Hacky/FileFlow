@@ -167,6 +167,34 @@ const shareSecurity = require(path.join(B, "social", "share-security.js"));
     assert.equal(sharePolicy.effectiveShareStatus({ ...base, download_count: 5 }, now), "limit_reached");
     assert.equal(sharePolicy.effectiveShareStatus({ ...base, expires_at: "2026-12-23T00:00:00.000Z" }, now), "expired");
     assert.equal(sharePolicy.effectiveShareStatus({ ...base, status: "revoked" }, now), "revoked");
+    assert.equal(sharePolicy.effectiveShareStatus({ ...base, status: "uploading" }, now), "uploading");
+    assert.equal(
+      sharePolicy.effectiveShareStatus({ ...base, status: "uploading", expires_at: "2026-12-23T00:00:00.000Z" }, now),
+      "expired"
+    );
+  });
+
+  await check("password throttle: 5 failures lock for 15 minutes, then counter resets", () => {
+    const now = new Date("2026-12-24T00:00:00.000Z");
+    let attempts = 0;
+    for (let i = 1; i <= 4; i++) {
+      const st = sharePolicy.nextPasswordFailureState(attempts, now);
+      assert.equal(st.failedAttempts, i);
+      assert.equal(st.lockedUntil, null);
+      attempts = st.failedAttempts;
+    }
+    const fifth = sharePolicy.nextPasswordFailureState(attempts, now);
+    assert.equal(fifth.failedAttempts, 0);
+    assert.equal(fifth.lockedUntil, "2026-12-24T00:15:00.000Z");
+    assert.equal(sharePolicy.passwordLockActive(fifth.lockedUntil, now), true);
+    assert.equal(sharePolicy.passwordLockActive(fifth.lockedUntil, new Date("2026-12-24T00:16:00.000Z")), false);
+    assert.equal(sharePolicy.passwordLockActive(null, now), false);
+    assert.equal(sharePolicy.passwordRetryAfterMinutes(fifth.lockedUntil, now), 15);
+    assert.equal(sharePolicy.passwordRetryAfterMinutes(fifth.lockedUntil, new Date("2026-12-24T00:10:30.000Z")), 5);
+    assert.equal(sharePolicy.PASSWORD_MAX_FAILED_ATTEMPTS, 5);
+    assert.equal(sharePolicy.PASSWORD_LOCK_MINUTES, 15);
+    assert.equal(sharePolicy.nextPasswordFailureState("oops", now).failedAttempts, 1);
+    assert.equal(sharePolicy.nextPasswordFailureState(-9, now).failedAttempts, 1);
   });
 
   await check("share password scrypt hash verifies and salts differ", async () => {
@@ -232,6 +260,19 @@ const shareSecurity = require(path.join(B, "social", "share-security.js"));
     assert.ok(client.includes("requestShareDownload"), "client password-aware download helper");
     const chat = read("components/chat/ChatClient.tsx");
     assert.ok(chat.includes("SHARE_EXPIRY_OPTIONS") && chat.includes("Share controls"), "composer share controls");
+    // QA-pass hardening (2026-12-25): password throttling, not_ready gate,
+    // least-privilege storage policies, crypto storage paths, honest revoke.
+    assert.ok(mig.includes("password_failed_attempts") && mig.includes("password_locked_until"), "throttle columns");
+    assert.ok(mig.includes("not_ready") && mig.includes("r.status <> 'active'"), "RPC denies non-active shares");
+    assert.ok(mig.includes('drop policy if exists "shared-files upload sender"'), "upload policy dropped");
+    assert.ok(mig.includes('drop policy if exists "shared-files delete sender"'), "delete policy dropped");
+    assert.ok(dl.includes("password_locked") && dl.includes("passwordLockActive") && dl.includes("nextPasswordFailureState"), "route throttles password attempts");
+    assert.ok(!up.includes("Math.random") && up.includes("randomUUID"), "storage paths are crypto-random");
+    const revoke = read("app/api/shares/[id]/revoke/route.ts");
+    assert.ok(revoke.includes("revoke_failed"), "revoke never fakes success on DB failure");
+    assert.ok(chat.includes('(attachment.status === "limit_reached" && !isSender)'), "sender preview allowed at recipient limit");
+    const chatHome = read("components/chat/ChatHome.tsx");
+    assert.ok(chatHome.includes("canDownload"), "Chat home mirrors sender-preview allowance");
   });
 
   console.log(`All ${passed} Phase B checks passed.`);
