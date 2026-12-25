@@ -145,5 +145,72 @@ const profile = require(path.join(build, "supabase/profile.js"));
     assert.equal(profile.defaultDisplayName({ email: "sam@example.com", user_metadata: { display_name: "Sam K" } }), "Sam K");
   });
 
+  /* Fake Supabase client recording the exact PostgREST chains used, so the
+     profile write/read paths can be unit-tested without a live project. */
+  const fakeClient = (plan) => {
+    const calls = [];
+    const chain = (result) => ({
+      select: () => chain(result),
+      eq: () => chain(result),
+      maybeSingle: async () => result,
+    });
+    return {
+      calls,
+      from: () => ({
+        select: () => chain(plan.selectResult),
+        insert: (row) => { calls.push(["insert", row]); return chain(plan.insertResult); },
+        upsert: (row, opts) => { calls.push(["upsert", row, opts]); return chain(plan.upsertResult); },
+        update: (row) => { calls.push(["update", row]); return chain(plan.upsertResult); },
+      }),
+    };
+  };
+  const qaUser = { id: "11111111-1111-4111-8111-111111111111", email: "qa@fileflow.test", user_metadata: { display_name: "QA Tester" } };
+
+  await t("updateDisplayName upserts the owner row, trimmed, onConflict id", async () => {
+    const client = fakeClient({ upsertResult: { data: { id: qaUser.id, display_name: "New Name" }, error: null } });
+    await profile.updateDisplayName(client, qaUser.id, "  New Name  ");
+    assert.equal(client.calls.length, 1);
+    assert.equal(client.calls[0][0], "upsert");
+    assert.equal(client.calls[0][1].display_name, "New Name");
+    assert.equal(client.calls[0][1].id, qaUser.id);
+    assert.deepEqual(client.calls[0][2], { onConflict: "id" });
+  });
+  await t("updateDisplayName rejects blank and over-long names before any write", async () => {
+    const client = fakeClient({ upsertResult: { data: { id: qaUser.id }, error: null } });
+    await assert.rejects(profile.updateDisplayName(client, qaUser.id, "   "), /enter a display name/);
+    await assert.rejects(profile.updateDisplayName(client, qaUser.id, "x".repeat(81)), /80 characters/);
+    assert.equal(client.calls.length, 0);
+  });
+  await t("updateDisplayName throws when no row comes back (no silent 0-row success)", async () => {
+    const client = fakeClient({ upsertResult: { data: null, error: null } });
+    await assert.rejects(profile.updateDisplayName(client, qaUser.id, "Name"), /save your display name/);
+    const errClient = fakeClient({ upsertResult: { data: null, error: { message: "row-level security" } } });
+    await assert.rejects(profile.updateDisplayName(errClient, qaUser.id, "Name"), (e) => e && e.message === "row-level security");
+  });
+  await t("fetchOrCreateProfile returns null on select failure WITHOUT masking insert", async () => {
+    const client = fakeClient({
+      selectResult: { data: null, error: { code: "XX000", message: "boom" } },
+      insertResult: { data: { id: qaUser.id, display_name: "QA Tester" }, error: null },
+    });
+    assert.equal(await profile.fetchOrCreateProfile(client, qaUser), null);
+    assert.equal(client.calls.length, 0);
+  });
+  await t("fetchOrCreateProfile creates the row on a clean no-row result", async () => {
+    const created = { id: qaUser.id, display_name: "QA Tester" };
+    const client = fakeClient({
+      selectResult: { data: null, error: null },
+      insertResult: { data: created, error: null },
+    });
+    assert.deepEqual(await profile.fetchOrCreateProfile(client, qaUser), created);
+    assert.equal(client.calls[0][0], "insert");
+    assert.equal(client.calls[0][1].display_name, "QA Tester");
+  });
+
+  await t("friendlyAuthError reads message off plain PostgREST-style error objects", async () => {
+    assert.match(authErrors.friendlyAuthError({ message: "JWT expired: bad token", code: "PGRST301" }), /session expired/i);
+    assert.equal(authErrors.friendlyAuthError({ message: "custom db complaint" }), "custom db complaint");
+    assert.match(authErrors.friendlyAuthError({ code: "42501" }), /Something went wrong/);
+  });
+
   console.log(`\nAll ${passed} Supabase-layer checks passed.`);
 })().catch((e) => { console.error("FAILED:", e); process.exit(1); });

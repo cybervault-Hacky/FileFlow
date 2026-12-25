@@ -141,6 +141,15 @@ Google provider is enabled once in Supabase — see
 [`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md) for the exact one-time
 configuration (Google Cloud OAuth client + Supabase provider settings).
 
+**Payments & subscriptions (Razorpay)** are implemented but ship disabled:
+test-mode checkout, signature-verified webhooks, idempotent activation,
+and server-enforced usage limits are all in place, while
+`LIVE_PAYMENT_ENABLED` stays `false` until merchant credentials and
+guardian approval land. Architecture, env vars, the signed-webhook test
+demo, and the exact credential runbook live in
+[`PAYMENTS.md`](PAYMENTS.md). Verify the payment layer with
+`npm run test:payments`.
+
 ## Stack
 
 - Next.js 15 (App Router) · React 19 · TypeScript

@@ -28,6 +28,8 @@ import { extractPages, extractSeparatePdfs } from "@/lib/pdf/pdf-splitter";
 import { parsePageRanges } from "@/lib/pdf/page-ranges";
 import { downloadPdfBlob } from "@/lib/pdf/pdf-download";
 import { useRecordHistory } from "@/components/auth/useRecordHistory";
+import { useUsageGate, useRecordUsage } from "@/components/usage/useUsageGate";
+import { USAGE_LIMIT_MESSAGE } from "@/lib/usage/client";
 
 type Status = "empty" | "validating" | "ready" | "processing" | "success" | "error";
 
@@ -213,6 +215,8 @@ const ACCEPT_PDF = "application/pdf,.pdf";
 
 function Merger({ tool }: { tool: Tool }) {
   const recordHistory = useRecordHistory();
+  const ensureUsage = useUsageGate();
+  const recordUsageOnce = useRecordUsage();
   const [status, setStatus] = useState<Status>("empty");
   const [entries, setEntries] = useState<PdfEntry[]>([]);
   const [result, setResult] = useState<PdfResult | null>(null);
@@ -311,6 +315,11 @@ function Merger({ tool }: { tool: Tool }) {
 
   const run = async () => {
     if (!entries.length || processing || !infosLoaded || overCap) return;
+    if (!(await ensureUsage())) {
+      setError(USAGE_LIMIT_MESSAGE);
+      setStatus("error");
+      return;
+    }
     const token = ++runToken.current;
     setStatus("processing");
     setError(null);
@@ -322,6 +331,7 @@ function Merger({ tool }: { tool: Tool }) {
       resultRef.current = res;
       setResult(res);
       setStatus("success");
+      recordUsageOnce(tool.slug);
       // Metadata-only history for signed-in users; never blocks the result.
       const inputs = entriesRef.current;
       recordHistory({
@@ -509,6 +519,8 @@ function Merger({ tool }: { tool: Tool }) {
 
 function Splitter({ tool }: { tool: Tool }) {
   const recordHistory = useRecordHistory();
+  const ensureUsage = useUsageGate();
+  const recordUsageOnce = useRecordUsage();
   const [status, setStatus] = useState<Status>("empty");
   const [source, setSource] = useState<PdfInfo | null>(null);
   const [rangeInput, setRangeInput] = useState("");
@@ -592,6 +604,11 @@ function Splitter({ tool }: { tool: Tool }) {
 
   const run = async () => {
     if (!source || processing || !parsed?.ok) return;
+    if (!(await ensureUsage())) {
+      setError(USAGE_LIMIT_MESSAGE);
+      setStatus("error");
+      return;
+    }
     const token = ++runToken.current;
     setStatus("processing");
     setError(null);
@@ -606,6 +623,7 @@ function Splitter({ tool }: { tool: Tool }) {
       resultsRef.current = res;
       setResults(res);
       setStatus("success");
+      recordUsageOnce(tool.slug);
       // Metadata-only history for signed-in users; never blocks the result.
       for (const r of res) {
         recordHistory({

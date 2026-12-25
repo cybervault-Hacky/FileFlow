@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowUpRight, Check, Minus, Plus, ShieldCheck, Zap, LayoutGrid } from "lucide-react";
 import Reveal from "../animations/Reveal";
+import { useAuth } from "@/components/auth/AuthProvider";
+import CheckoutModal from "@/components/payments/CheckoutModal";
 import BlurReveal from "../animations/BlurReveal";
 import Magnetic from "../animations/Magnetic";
 
@@ -261,6 +263,8 @@ const PLANS = [
 ];
 
 export function Pricing() {
+  const { user } = useAuth();
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   return (
     <section id="pricing" style={{ padding: "120px 0", scrollMarginTop: 80 }}>
       <div className="wrap">
@@ -277,7 +281,7 @@ export function Pricing() {
           </Reveal>
           <Reveal delay={0.16}>
             <p style={{ fontSize: 15.5, color: "var(--muted)", maxWidth: 320, lineHeight: 1.65 }}>
-              Billing arrives in Phase 2 — nothing is charged today.
+              Pro billing launches soon — nothing is charged today.
             </p>
           </Reveal>
         </div>
@@ -318,7 +322,19 @@ export function Pricing() {
                   ))}
                 </ul>
                 <Magnetic className="" >
-                  <Link href="/app" className={`btn ${p.highlight ? "btn-blue" : "btn-dark"}`} style={{ marginTop: 28, width: "100%" }}>
+                  <Link
+                    href="/app"
+                    onClick={(e) => {
+                      /* Signed-in users upgrade in place; everyone else keeps
+                         the existing /app funnel (sign-in wall → dashboard). */
+                      if (p.highlight && user) {
+                        e.preventDefault();
+                        setCheckoutOpen(true);
+                      }
+                    }}
+                    className={`btn ${p.highlight ? "btn-blue" : "btn-dark"}`}
+                    style={{ marginTop: 28, width: "100%" }}
+                  >
                     {p.cta}
                   </Link>
                 </Magnetic>
@@ -327,6 +343,7 @@ export function Pricing() {
           ))}
         </div>
       </div>
+      <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} />
     </section>
   );
 }

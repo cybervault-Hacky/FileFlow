@@ -1,7 +1,7 @@
 "use client";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Bell,
@@ -18,6 +18,9 @@ import {
   Upload,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
+import UsageCard from "@/components/dashboard/UsageCard";
+import MembershipAvatar from "@/components/membership/MembershipAvatar";
+import { useMembership } from "@/components/membership/useMembership";
 import AnimatedNumber from "@/components/animations/AnimatedNumber";
 import { TOOLS, formatBytes, type ToolSlug } from "@/lib/tools";
 import { useAuth } from "@/components/auth/AuthProvider";
@@ -60,9 +63,52 @@ const STATUS_STYLE: Record<string, { bg: string; fg: string }> = {
 export default function DashboardHome({ initialFilter = "All tools" }: { initialFilter?: Filter }) {
   const [filter, setFilter] = useState<Filter>(initialFilter);
   const [query, setQuery] = useState("");
-  const { user, profile, configured, loading: authLoading } = useAuth();
+  const { user, profile, profileLoading, configured, loading: authLoading } = useAuth();
   const displayName =
     profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
+  /* Personalized greeting — held back while the profile loads so the
+     email-prefix fallback doesn't flash as the saved first name. */
+  const membership = useMembership();
+  const firstName =
+    profileLoading && !profile ? undefined : displayName?.split(/\s+/)[0] || undefined;
+
+  /* ---- notifications popover ----
+     FileFlow has no notification backend (no alerts/emails are sent), so
+     the bell opens an honest panel instead of pretending to list
+     notifications. It reflects the device-local preference stored by
+     Settings ("fileflow:prefs") and links to where that preference lives. */
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifPref, setNotifPref] = useState<boolean | null>(null);
+  const bellRef = useRef<HTMLButtonElement | null>(null);
+  const notifPanelRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    try {
+      const raw = window.localStorage.getItem("fileflow:prefs");
+      const saved = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+      setNotifPref(typeof saved?.notif === "boolean" ? saved.notif : null);
+    } catch {
+      setNotifPref(null);
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setNotifOpen(false);
+        bellRef.current?.focus();
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (bellRef.current?.contains(t) || notifPanelRef.current?.contains(t)) return;
+      setNotifOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [notifOpen]);
 
   /* ---- real processing history (signed-in users only) ---- */
   const [rows, setRows] = useState<HistoryDisplay[]>([]);
@@ -144,11 +190,11 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
       >
         <motion.div variants={item}>
           <h1 className="font-display" style={{ fontSize: "clamp(30px,4vw,42px)", fontWeight: 730, letterSpacing: "-0.035em", lineHeight: 1.08 }}>
-            Good morning. <span className="font-serif-i" style={{ color: "var(--blue)", fontWeight: 400 }}>Ready to work?</span>
+            Good morning{firstName ? `, ${firstName}` : ""}. <span className="font-serif-i" style={{ color: "var(--blue)", fontWeight: 400 }}>Ready to work?</span>
           </h1>
         </motion.div>
 
-        <motion.div variants={item} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+        <motion.div variants={item} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", position: "relative" }}>
           <label
             style={{
               display: "flex",
@@ -171,29 +217,85 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             />
           </label>
           <button
+            ref={bellRef}
             aria-label="Notifications"
-            style={{ width: 44, height: 44, borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", position: "relative" }}
+            aria-haspopup="dialog"
+            aria-expanded={notifOpen}
+            aria-controls="notifications-panel"
+            onClick={() => setNotifOpen((v) => !v)}
+            style={{ width: 44, height: 44, borderRadius: 999, border: "1px solid var(--line)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
           >
             <Bell size={18} />
-            <span style={{ position: "absolute", top: 10, right: 12, width: 7, height: 7, borderRadius: 999, background: "var(--blue)" }} />
           </button>
-          <span
-            aria-hidden
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 999,
-              background: "linear-gradient(135deg, var(--blue), #8E4EC6)",
-              color: "#fff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 13,
-              fontWeight: 700,
-            }}
+          <AnimatePresence>
+            {notifOpen && (
+              <motion.div
+                ref={notifPanelRef}
+                id="notifications-panel"
+                role="dialog"
+                aria-label="Notifications"
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22, ease: [0.33, 1, 0.68, 1] }}
+                style={{
+                  position: "absolute",
+                  top: "calc(100% + 12px)",
+                  right: 0,
+                  width: "min(320px, calc(100vw - 44px))",
+                  background: "var(--surface)",
+                  border: "1px solid var(--line)",
+                  borderRadius: 18,
+                  boxShadow: "0 28px 56px -20px rgba(17,19,24,.28)",
+                  padding: 18,
+                  zIndex: 60,
+                  textAlign: "left",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ width: 36, height: 36, borderRadius: 12, background: "var(--bg-soft)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--blue)", flexShrink: 0 }}>
+                    <Bell size={17} />
+                  </span>
+                  <p className="font-display" style={{ fontSize: 15.5, fontWeight: 700, letterSpacing: "-0.015em" }}>
+                    Notifications
+                  </p>
+                </div>
+                <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "var(--muted)", marginTop: 10 }}>
+                  FileFlow doesn’t send in-app notifications or notification emails yet, so there’s nothing to
+                  show here. Work you finish while signed in appears in Recent activity below.
+                </p>
+                {notifPref !== null && (
+                  <p style={{ fontSize: 12.5, lineHeight: 1.6, color: "var(--faint)", marginTop: 10 }}>
+                    Saved on this device: task notifications {notifPref ? "on" : "off"}.
+                  </p>
+                )}
+                <div style={{ display: "flex", gap: 18, flexWrap: "wrap", marginTop: 14 }}>
+                  <Link
+                    href="/app/settings#notifications"
+                    onClick={() => setNotifOpen(false)}
+                    style={{ fontSize: 13.5, fontWeight: 650, color: "var(--blue)" }}
+                  >
+                    Notification settings
+                  </Link>
+                  <a
+                    href="#recent"
+                    onClick={() => setNotifOpen(false)}
+                    style={{ fontSize: 13.5, fontWeight: 650, color: "var(--blue)" }}
+                  >
+                    Recent activity
+                  </a>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+          <Link
+            href="/app/settings#profile"
+            aria-label={displayName ? `View profile — ${displayName}` : "View profile"}
+            title="View profile"
+            style={{ borderRadius: 999, textDecoration: "none", flexShrink: 0, display: "inline-flex" }}
           >
-            {initialsFor(displayName)}
-          </span>
+            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={44} fontSize={13} />
+          </Link>
           <a href="#upload" className="btn btn-dark" style={{ padding: "13px 20px", fontSize: 14 }}>
             <Upload size={16} /> Upload
           </a>
@@ -224,13 +326,16 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
         <UploadZone hint="Images & PDFs · up to 50 MB" />
       </motion.section>
 
+      {/* plan & usage (server-authoritative counts) */}
+      <UsageCard />
+
       {/* tools */}
       <section id="tools" style={{ marginTop: 48, scrollMarginTop: 90 }} aria-label="Tools">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 14 }}>
           <h2 className="font-display" style={{ fontSize: 24, fontWeight: 720, letterSpacing: "-0.025em" }}>
             Your tools
           </h2>
-          <div role="tablist" aria-label="Filter tools" style={{ display: "flex", gap: 6, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 999, padding: 5 }}>
+          <div role="tablist" aria-label="Filter tools" style={{ display: "flex", flexWrap: "wrap", gap: 6, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 999, padding: 5 }}>
             {FILTERS.map((f) => (
               <button
                 key={f}

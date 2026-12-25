@@ -10,3 +10,5 @@ next-env.d.ts
 *.tsbuildinfo
 .test-build/
 .test-build-pdf/
+.test-build-payments/
+.test-build-membership/
