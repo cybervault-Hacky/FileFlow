@@ -1,6 +1,15 @@
 /** Map Supabase Auth errors to friendly, specific UI messages (pure). */
 export function friendlyAuthError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? "");
+  /* PostgrestError values are plain objects ({ message, code, ... }), not
+     Error instances — String(err) would render "[object Object]" in the UI. */
+  const raw =
+    err instanceof Error
+      ? err.message
+      : err && typeof err === "object" && "message" in err && typeof (err as { message: unknown }).message === "string"
+        ? (err as { message: string }).message
+        : err && typeof err === "object"
+          ? ""
+          : String(err ?? "");
   if (/invalid login credentials/i.test(raw))
     return "Incorrect email or password. Please try again.";
   if (/email not confirmed/i.test(raw))

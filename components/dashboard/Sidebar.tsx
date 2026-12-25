@@ -78,10 +78,13 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, profile, configured, signOut } = useAuth();
+  const { user, profile, profileLoading, configured, signOut } = useAuth();
   const router = useRouter();
   const displayName =
     profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
+  /* While the saved profile is still loading, say so instead of flashing
+     the email-derived fallback as if it were the saved name. */
+  const nameLabel = profileLoading && user && !profile ? "Loading profile…" : displayName ?? "Guest";
 
   const handleSignOut = async () => {
     onNavigate?.();
@@ -131,31 +134,40 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div style={{ display: "flex", alignItems: "center", gap: 11, padding: "16px 8px 2px", marginTop: 14, borderTop: "1px solid var(--line)" }}>
-        <span
-          aria-hidden
-          style={{
-            width: 38,
-            height: 38,
-            borderRadius: 999,
-            background: "linear-gradient(135deg, var(--blue), #8E4EC6)",
-            color: "#fff",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 13,
-            fontWeight: 700,
-          }}
+        <Link
+          href="/app/settings#profile"
+          onClick={onNavigate}
+          aria-label="View profile"
+          title="View profile"
+          style={{ display: "flex", alignItems: "center", gap: 11, flex: 1, minWidth: 0, color: "inherit", textDecoration: "none", borderRadius: 12, padding: "2px 4px", margin: "-2px -4px" }}
         >
-          {initialsFor(displayName)}
-        </span>
-        <span style={{ minWidth: 0, flex: 1 }}>
-          <span style={{ display: "block", fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {displayName ?? "Guest"}
+          <span
+            aria-hidden
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 999,
+              background: "linear-gradient(135deg, var(--blue), #8E4EC6)",
+              color: "#fff",
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 13,
+              fontWeight: 700,
+              flexShrink: 0,
+            }}
+          >
+            {initialsFor(displayName)}
           </span>
-          <span style={{ fontSize: 12, color: "var(--muted)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-            {configured ? (user?.email ?? "Not signed in") : "Sign-in not configured"}
+          <span style={{ minWidth: 0, flex: 1 }}>
+            <span style={{ display: "block", fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {nameLabel}
+            </span>
+            <span style={{ fontSize: 12, color: "var(--muted)", display: "block", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              {configured ? (user?.email ?? "Not signed in") : "Sign-in not configured"}
+            </span>
           </span>
-        </span>
+        </Link>
         {user && (
           <button
             onClick={handleSignOut}
@@ -248,6 +260,7 @@ export default function Sidebar() {
                 bottom: 0,
                 width: "min(84vw, 320px)",
                 background: "var(--bg)",
+                overflowY: "auto",
                 zIndex: 61,
                 boxShadow: "0 30px 60px rgba(17,19,24,.35)",
               }}

@@ -10,6 +10,11 @@ import type { Profile } from "@/lib/supabase/types";
 interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
+  /** True while this user's profile row is being fetched/created. */
+  profileLoading: boolean;
+  /** True when the profile row could not be loaded (network/RLS/5xx), so
+   *  screens can show an honest error + retry instead of guessed data. */
+  profileError: boolean;
   configured: boolean;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
@@ -29,6 +34,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   profile: null,
+  profileLoading: false,
+  profileError: false,
   configured: isSupabaseConfigured,
   loading: true,
   signIn: async () => ({ error: "Authentication isn’t configured." }),
@@ -45,6 +52,8 @@ export const useAuth = () => useContext(AuthContext);
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState(false);
   const [loading, setLoading] = useState(true);
   const profileForUser = useRef<string | null>(null);
 
@@ -53,8 +62,20 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (!client) return;
     if (profileForUser.current === u.id) return;
     profileForUser.current = u.id;
+    setProfileLoading(true);
+    setProfileError(false);
     const p = await fetchOrCreateProfile(client, u);
-    setProfile(p);
+    /* Ignore stale results if the user signed out / switched meanwhile. */
+    if (profileForUser.current !== u.id) return;
+    setProfileLoading(false);
+    if (p) {
+      setProfile(p);
+    } else {
+      /* Load failed — surface it. Callers fall back to the email-derived
+         name for display, but must not present it as the saved profile. */
+      setProfile(null);
+      setProfileError(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -80,6 +101,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       else {
         profileForUser.current = null;
         setProfile(null);
+        setProfileLoading(false);
+        setProfileError(false);
       }
     });
     return () => {
@@ -140,6 +163,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     if (client) await client.auth.signOut();
     profileForUser.current = null;
     setProfile(null);
+    setProfileLoading(false);
+    setProfileError(false);
     setUser(null);
   }, []);
 
@@ -164,6 +189,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         profile,
+        profileLoading,
+        profileError,
         configured: isSupabaseConfigured,
         loading,
         signIn,

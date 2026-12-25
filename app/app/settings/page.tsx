@@ -2,7 +2,7 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Bell, Moon, Globe, ShieldCheck, ChevronRight, LogOut } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { authInputStyle } from "@/components/auth/AuthShell";
@@ -12,7 +12,7 @@ import { initialsFor, updateDisplayName } from "@/lib/supabase/profile";
 import { MOTION_PREF_EVENT, MOTION_PREF_KEY } from "@/components/animations/MotionPreference";
 
 const PREFS = [
-  { icon: Bell, title: "Task notifications", text: "Saved on this device. FileFlow doesn’t send notification emails yet.", key: "notif" },
+  { icon: Bell, title: "Task notifications", text: "Saved on this device. FileFlow doesn’t send notification emails or in-app alerts yet.", key: "notif" },
   { icon: Moon, title: "Reduce motion", text: "Reduces animation across FileFlow on this device.", key: "motion" },
   { icon: Globe, title: "Language & region", text: "English (India) · INR pricing.", key: "lang" },
   { icon: ShieldCheck, title: "Privacy", text: "Files are processed in your browser and never uploaded. History stores filenames and sizes only.", key: "priv" },
@@ -40,7 +40,7 @@ const sectionText: React.CSSProperties = {
 };
 
 export default function SettingsPage() {
-  const { user, profile, configured, loading, signOut, updatePassword, refreshProfile } = useAuth();
+  const { user, profile, profileLoading, profileError, configured, loading, signOut, updatePassword, refreshProfile } = useAuth();
   const router = useRouter();
 
   const [on, setOn] = useState<Record<string, boolean>>({ notif: true, motion: false });
@@ -53,6 +53,11 @@ export default function SettingsPage() {
   const [pwBusy, setPwBusy] = useState(false);
   const [pwMsg, setPwMsg] = useState<string | null>(null);
   const [pwErr, setPwErr] = useState<string | null>(null);
+  /* Profile-form seeding guards: seed from the saved profile exactly once
+     per signed-in user, and never overwrite text the user is typing when
+     a late/async profile load lands. */
+  const seededForUser = useRef<string | null>(null);
+  const nameEdited = useRef(false);
 
   const displayName =
     profile?.display_name?.trim() || user?.email?.split("@")[0] || null;
@@ -86,10 +91,25 @@ export default function SettingsPage() {
     });
   };
 
-  /* seed the profile form from the real profile */
+  /* Seed the profile form from the saved profile — once per user, and
+     never over text the user has typed. While the profile is loading or
+     failed we deliberately leave the field untouched (no email-prefix
+     guess presented as the saved name); the error state below offers a
+     retry, and saving still works because updateDisplayName upserts. */
   useEffect(() => {
-    if (profile?.display_name) setName(profile.display_name);
-    else if (user?.email) setName((n) => n || user.email!.split("@")[0]);
+    if (!user) return;
+    if (nameEdited.current) return;
+    if (profile?.display_name) {
+      if (seededForUser.current !== user.id) {
+        setName(profile.display_name);
+        seededForUser.current = user.id;
+      }
+    } else if (profile && seededForUser.current !== user.id) {
+      /* Profile loaded but has no name yet — the email prefix is the same
+         fallback the sidebar shows, so seed it as an editable starting point. */
+      setName(user.email?.split("@")[0] ?? "");
+      seededForUser.current = user.id;
+    }
   }, [profile, user]);
 
   const saveName = async (e: FormEvent) => {
@@ -100,7 +120,11 @@ export default function SettingsPage() {
     setNameMsg(null);
     setNameErr(null);
     try {
-      await updateDisplayName(client, user.id, name);
+      const trimmed = name.trim();
+      await updateDisplayName(client, user.id, trimmed);
+      nameEdited.current = false;
+      seededForUser.current = user.id;
+      setName(trimmed);
       await refreshProfile();
       setNameMsg("Display name updated.");
     } catch (err) {
@@ -176,7 +200,9 @@ export default function SettingsPage() {
               : loading
                 ? "Checking your session…"
                 : user
-                  ? user.email
+                  ? profileLoading && !profile
+                    ? "Loading your profile…"
+                    : user.email
                   : "Sign in to sync your processing history."}
           </p>
         </div>
@@ -199,14 +225,37 @@ export default function SettingsPage() {
         <>
           {/* profile */}
           <motion.form
+            id="profile"
             onSubmit={saveName}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.18, ease: [0.33, 1, 0.68, 1] }}
-            style={cardStyle}
+            style={{ ...cardStyle, scrollMarginTop: 90 }}
           >
             <h2 style={sectionTitle}>Profile</h2>
             <p style={sectionText}>This name appears in your dashboard sidebar. It never affects your files.</p>
+            {profileLoading && (
+              <p role="status" style={{ marginBottom: 16, fontSize: 13.5, color: "var(--muted)", fontWeight: 600 }}>
+                Loading your profile…
+              </p>
+            )}
+            {profileError && !profileLoading && (
+              <div
+                role="alert"
+                style={{ marginBottom: 16, fontSize: 13.5, lineHeight: 1.6, color: "#7a4a00", background: "#fdf3e0", borderRadius: 12, padding: "12px 15px", display: "flex", gap: 12, alignItems: "flex-start", flexWrap: "wrap" }}
+              >
+                <span style={{ flex: 1, minWidth: 220 }}>
+                  We couldn’t load your saved profile, so the name below may be out of date. You can retry, or type a name and save — saving works even while loading is unavailable.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refreshProfile()}
+                  style={{ fontWeight: 700, background: "#fff", border: "1px solid #e5cf9e", color: "#7a4a00", padding: "7px 14px", borderRadius: 999, fontSize: 13 }}
+                >
+                  Retry
+                </button>
+              </div>
+            )}
             <label htmlFor="settings-name" style={{ display: "block", fontSize: 13, fontWeight: 650, marginBottom: 8 }}>
               Display name
             </label>
@@ -215,11 +264,16 @@ export default function SettingsPage() {
                 id="settings-name"
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                disabled={profileLoading}
+                placeholder={profileError ? "Type a display name, then save" : undefined}
+                onChange={(e) => {
+                  nameEdited.current = true;
+                  setName(e.target.value);
+                }}
                 maxLength={80}
-                style={{ ...authInputStyle, flex: "1 1 240px", width: "auto" }}
+                style={{ ...authInputStyle, flex: "1 1 240px", width: "auto", opacity: profileLoading ? 0.65 : 1 }}
               />
-              <button type="submit" disabled={nameBusy || !name.trim()} className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14, opacity: nameBusy ? 0.7 : 1 }}>
+              <button type="submit" disabled={nameBusy || profileLoading || !name.trim()} className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14, opacity: nameBusy || profileLoading ? 0.7 : 1 }}>
                 {nameBusy ? "Saving…" : "Save"}
               </button>
             </div>
@@ -236,7 +290,7 @@ export default function SettingsPage() {
             style={cardStyle}
           >
             <h2 style={sectionTitle}>Password</h2>
-            <p style={sectionText}>
+            <p style={{ ...sectionText, overflowWrap: "anywhere" }}>
               Change the password for {user.email}.{" "}
               <Link href="/forgot-password" style={{ color: "var(--blue)", fontWeight: 600 }}>
                 Forgot it? Request a reset link
@@ -291,7 +345,7 @@ export default function SettingsPage() {
             <dl style={{ display: "grid", gap: 12, fontSize: 14 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                 <dt style={{ color: "var(--muted)", fontWeight: 600 }}>Email</dt>
-                <dd style={{ fontWeight: 620 }}>{user.email}</dd>
+                <dd style={{ fontWeight: 620, overflowWrap: "anywhere", minWidth: 0, textAlign: "right" }}>{user.email}</dd>
               </div>
               {memberSince && (
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
@@ -301,7 +355,7 @@ export default function SettingsPage() {
               )}
               <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
                 <dt style={{ color: "var(--muted)", fontWeight: 600 }}>User ID</dt>
-                <dd style={{ fontFamily: "ui-monospace, monospace", fontSize: 12.5, color: "var(--ink-2)" }}>{user.id}</dd>
+                <dd style={{ fontFamily: "ui-monospace, monospace", fontSize: 12.5, color: "var(--ink-2)", overflowWrap: "anywhere", minWidth: 0, textAlign: "right" }}>{user.id}</dd>
               </div>
             </dl>
             <button onClick={handleSignOut} className="btn btn-ghost" style={{ marginTop: 18, padding: "11px 18px", fontSize: 14 }}>
@@ -311,8 +365,11 @@ export default function SettingsPage() {
         </>
       )}
 
+      {/* Narrow screens: tighter preference rows so the text column keeps a comfortable measure. */}
+      <style>{`@media (max-width: 560px) { .settings-pref-row { padding: 18px 18px !important; gap: 12px !important; } }`}</style>
+
       {/* preferences (this device) */}
-      <div style={{ marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, overflow: "hidden" }}>
+      <div id="notifications" style={{ marginTop: 22, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, overflow: "hidden", scrollMarginTop: 90 }}>
         {PREFS.map((p, i) => {
           const Icon = p.icon;
           const isToggle = p.key === "notif" || p.key === "motion";
@@ -322,6 +379,7 @@ export default function SettingsPage() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.18 + i * 0.07 }}
+              className="settings-pref-row"
               style={{ display: "flex", gap: 16, alignItems: "center", padding: "22px 26px", borderTop: i ? "1px solid var(--line)" : "none" }}
             >
               <span style={{ width: 44, height: 44, borderRadius: 14, background: "var(--bg-soft)", display: "inline-flex", alignItems: "center", justifyContent: "center", color: "var(--blue)", flexShrink: 0 }}>

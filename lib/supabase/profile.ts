@@ -19,7 +19,11 @@ export function defaultDisplayName(user: User): string {
 }
 
 /** Fetch the user's profile; create it on first sight (covers accounts
- *  created before the DB trigger existed). Returns null on failure. */
+ *  created before the DB trigger existed). Returns null when the profile
+ *  could not be loaded OR created, so callers can surface an honest
+ *  error + retry instead of silently falling back to guessed data.
+ *  A failed select is NOT masked by an insert attempt: only a clean
+ *  "no row yet" result triggers the create. */
 export async function fetchOrCreateProfile(
   client: SupabaseClient,
   user: User
@@ -31,14 +35,17 @@ export async function fetchOrCreateProfile(
     .maybeSingle();
   if (data) return data as Profile;
   if (error && error.code !== "PGRST116") {
-    /* RLS or network issue — don't block the session */
+    /* Real fetch failure (network/RLS/5xx) — report it via null rather
+       than guessing. The session itself is unaffected. */
+    return null;
   }
-  const { data: created } = await client
+  const { data: created, error: insertError } = await client
     .from("profiles")
     .insert({ id: user.id, display_name: defaultDisplayName(user) })
     .select("*")
     .maybeSingle();
-  return (created as Profile) ?? null;
+  if (insertError || !created) return null;
+  return created as Profile;
 }
 
 export async function updateDisplayName(
@@ -46,9 +53,22 @@ export async function updateDisplayName(
   userId: string,
   displayName: string
 ): Promise<void> {
-  const { error } = await client
+  const trimmed = displayName.trim();
+  if (!trimmed) throw new Error("Please enter a display name.");
+  if (trimmed.length > 80) throw new Error("Display names can be at most 80 characters.");
+  /* Upsert (not a bare update): a plain UPDATE against a missing profile
+     row silently affects 0 rows in PostgREST — no error, nothing saved,
+     and the next profile load would resurrect the old/default name.
+     Upserting the owner's own row is permitted by the existing insert +
+     update RLS policies, and selecting the row back verifies the write. */
+  const { data, error } = await client
     .from("profiles")
-    .update({ display_name: displayName.trim(), updated_at: new Date().toISOString() })
-    .eq("id", userId);
+    .upsert(
+      { id: userId, display_name: trimmed, updated_at: new Date().toISOString() },
+      { onConflict: "id" }
+    )
+    .select("*")
+    .maybeSingle();
   if (error) throw error;
+  if (!data) throw new Error("We couldn’t save your display name. Please try again.");
 }
