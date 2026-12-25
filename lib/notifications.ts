@@ -13,7 +13,17 @@ export type NotificationType =
   | "message"
   | "file_shared"
   | "referral_completed"
-  | "share_revoked";
+  | "share_revoked"
+  // Community (Phase C) — created only from real, server-verified events.
+  | "follower_new"
+  | "follow_request"
+  | "follow_request_accepted"
+  | "post_liked"
+  | "verification_received"
+  | "verification_approved"
+  | "verification_rejected"
+  | "verification_revoked"
+  | "verification_more_info";
 
 export async function notifyUser(
   admin: SupabaseClient,
