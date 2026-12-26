@@ -21,6 +21,7 @@ import { useMembership } from "@/components/membership/useMembership";
 import RedeemSection from "@/components/settings/RedeemSection";
 import DashboardWorkspacePreferences from "@/components/settings/DashboardWorkspacePreferences";
 import KeyboardShortcutsEditor from "@/components/settings/KeyboardShortcutsEditor";
+import OnboardingUsageSection from "@/components/settings/OnboardingUsageSection";
 import { MOTION_PREF_EVENT, MOTION_PREF_KEY } from "@/components/animations/MotionPreference";
 
 const PREFS = [
@@ -407,6 +408,8 @@ export default function SettingsPage() {
           <RedeemSection />
 
           <DashboardWorkspacePreferences />
+
+          <OnboardingUsageSection />
 
           <KeyboardShortcutsEditor />
 

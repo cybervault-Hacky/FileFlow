@@ -91,6 +91,22 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
     defaultKeys: "Mod+Shift+C",
     customizable: true,
   },
+  {
+    id: "nav_onboarding",
+    title: "Go to Onboarding Checklist",
+    description: "Open smart onboarding checklist and progress walkthrough.",
+    category: "Navigation",
+    defaultKeys: "Mod+Shift+O",
+    customizable: true,
+  },
+  {
+    id: "nav_usage",
+    title: "Go to Storage & Usage Center",
+    description: "Open storage quota accounting and operation allowances.",
+    category: "Navigation",
+    defaultKeys: "Mod+Shift+U",
+    customizable: true,
+  },
 
   // Direct Tool Launches
   {

@@ -26,6 +26,7 @@ import {
   Briefcase,
   Keyboard,
   LayoutGrid,
+  HardDrive,
 } from "lucide-react";
 import { TOOLS, type Tool } from "@/lib/tools";
 import { useMembership } from "@/components/membership/useMembership";
@@ -151,6 +152,26 @@ export default function CommandPalette() {
         icon: Layers,
         action: () => router.push("/app"),
         shortcut: "G O",
+      },
+      {
+        id: "nav:onboarding",
+        title: "Onboarding Checklist",
+        description: "Smart getting-started tasks, completion progress, and quick setups",
+        category: "Navigation",
+        keywords: ["onboarding", "checklist", "setup", "getting started", "welcome"],
+        icon: Sparkles,
+        action: () => router.push("/app/onboarding"),
+        shortcut: "G G",
+      },
+      {
+        id: "nav:usage",
+        title: "Storage & Usage Center",
+        description: "Cloud storage breakdown, daily operation limits, and privacy accounting",
+        category: "Navigation",
+        keywords: ["storage", "usage", "limits", "credits", "quota", "plan", "allowance"],
+        icon: HardDrive,
+        action: () => router.push("/app/usage"),
+        shortcut: "G U",
       },
       {
         id: "nav:workspace",

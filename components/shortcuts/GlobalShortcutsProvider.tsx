@@ -72,6 +72,12 @@ export default function GlobalShortcutsProvider({
         case "nav_community":
           router.push("/app/community");
           break;
+        case "nav_onboarding":
+          router.push("/app/onboarding");
+          break;
+        case "nav_usage":
+          router.push("/app/usage");
+          break;
         case "tool_image_converter":
           router.push("/app/tools/image-converter");
           break;

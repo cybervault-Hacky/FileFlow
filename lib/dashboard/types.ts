@@ -1,7 +1,9 @@
 export type DashboardWidgetId =
+  | "onboarding_progress"
   | "operations_today"
   | "credit_balance"
   | "membership_tier"
+  | "usage_summary"
   | "recent_history"
   | "favorite_tools"
   | "pinned_tools"
@@ -30,6 +32,14 @@ export interface DashboardWidgetMeta {
 }
 
 export const WIDGET_REGISTRY: Record<DashboardWidgetId, DashboardWidgetMeta> = {
+  onboarding_progress: {
+    id: "onboarding_progress",
+    title: "Onboarding Checklist",
+    description: "Interactive onboarding milestones, completion percentage, and quick actions.",
+    defaultSize: "half",
+    defaultVisible: true,
+    category: "metrics",
+  },
   operations_today: {
     id: "operations_today",
     title: "Today's Operations",
@@ -118,22 +128,32 @@ export const WIDGET_REGISTRY: Record<DashboardWidgetId, DashboardWidgetMeta> = {
     defaultVisible: true,
     category: "activity",
   },
+  usage_summary: {
+    id: "usage_summary",
+    title: "Storage & Usage Summary",
+    description: "Cloud storage capacity, daily operations allowances, and privacy metrics.",
+    defaultSize: "half",
+    defaultVisible: true,
+    category: "metrics",
+  },
 };
 
 export const VALID_WIDGET_IDS = Object.keys(WIDGET_REGISTRY) as DashboardWidgetId[];
 
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardWidgetConfig[] = [
-  { id: "operations_today", visible: true, size: "half", order: 0 },
-  { id: "credit_balance", visible: true, size: "half", order: 1 },
-  { id: "membership_tier", visible: true, size: "half", order: 2 },
-  { id: "pinned_tools", visible: true, size: "half", order: 3 },
-  { id: "favorite_tools", visible: true, size: "half", order: 4 },
-  { id: "recent_workflows", visible: true, size: "half", order: 5 },
-  { id: "notifications_preview", visible: true, size: "half", order: 6 },
-  { id: "saved_collections", visible: true, size: "half", order: 7 },
-  { id: "storage_sharing", visible: true, size: "half", order: 8 },
-  { id: "community_activity", visible: true, size: "half", order: 9 },
-  { id: "recent_history", visible: true, size: "full", order: 10 },
+  { id: "onboarding_progress", visible: true, size: "half", order: 0 },
+  { id: "operations_today", visible: true, size: "half", order: 1 },
+  { id: "credit_balance", visible: true, size: "half", order: 2 },
+  { id: "membership_tier", visible: true, size: "half", order: 3 },
+  { id: "usage_summary", visible: true, size: "half", order: 4 },
+  { id: "pinned_tools", visible: true, size: "half", order: 5 },
+  { id: "favorite_tools", visible: true, size: "half", order: 6 },
+  { id: "recent_workflows", visible: true, size: "half", order: 7 },
+  { id: "notifications_preview", visible: true, size: "half", order: 8 },
+  { id: "saved_collections", visible: true, size: "half", order: 9 },
+  { id: "storage_sharing", visible: true, size: "half", order: 10 },
+  { id: "community_activity", visible: true, size: "half", order: 11 },
+  { id: "recent_history", visible: true, size: "full", order: 12 },
 ];
 
 /**

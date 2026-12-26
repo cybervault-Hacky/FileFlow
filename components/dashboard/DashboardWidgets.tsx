@@ -38,6 +38,8 @@ import type { HistoryDisplay } from "@/lib/supabase/types";
 import type { UsageStatusInfo } from "@/lib/usage/client";
 import type { CreditStatusInfo } from "@/lib/credits/client";
 import type { ShareAnalyticsSummary } from "@/app/api/shares/analytics/route";
+import { OnboardingWidget } from "@/components/onboarding/OnboardingWidget";
+import { UsageWidget } from "@/components/usage/UsageWidget";
 
 interface DashboardWidgetsProps {
   layout: DashboardWidgetConfig[];
@@ -156,6 +158,44 @@ export default function DashboardWidgets({
       </div>
     );
   };
+
+  // 0. Onboarding Progress Widget
+  const renderOnboardingProgress = (widget: DashboardWidgetConfig, idx: number) => (
+    <div
+      key={widget.id}
+      style={{
+        gridColumn: widget.size === "full" ? "1 / -1" : undefined,
+        borderRadius: 20,
+        background: "var(--surface)",
+        border: editMode ? "2px dashed var(--blue)" : "1px solid var(--line)",
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      {renderEditControls(widget, idx)}
+      <OnboardingWidget forceShow={editMode} />
+    </div>
+  );
+
+  // Usage Summary Widget
+  const renderUsageSummary = (widget: DashboardWidgetConfig, idx: number) => (
+    <div
+      key={widget.id}
+      style={{
+        gridColumn: widget.size === "full" ? "1 / -1" : undefined,
+        borderRadius: 20,
+        background: "var(--surface)",
+        border: editMode ? "2px dashed var(--blue)" : "1px solid var(--line)",
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      {renderEditControls(widget, idx)}
+      <UsageWidget />
+    </div>
+  );
 
   // 1. Operations Today Widget
   const renderOperationsToday = (widget: DashboardWidgetConfig, idx: number) => (
@@ -793,9 +833,11 @@ export default function DashboardWidgets({
     DashboardWidgetId,
     (w: DashboardWidgetConfig, idx: number) => React.ReactNode
   > = {
+    onboarding_progress: renderOnboardingProgress,
     operations_today: renderOperationsToday,
     credit_balance: renderCreditBalance,
     membership_tier: renderMembershipTier,
+    usage_summary: renderUsageSummary,
     pinned_tools: renderPinnedTools,
     favorite_tools: renderFavoriteTools,
     recent_workflows: renderRecentWorkflows,
