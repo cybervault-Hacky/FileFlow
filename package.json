@@ -22,7 +22,9 @@
     "test:expansion": "tsc lib/archive/zip.ts lib/image/metadata.ts lib/image/editor.ts lib/image/target-compress.ts lib/image/watermark-mask.ts lib/presets.ts lib/membership/tiers.ts lib/pdf/page-editor.ts lib/pdf/pdf-validation.ts lib/pdf/types.ts lib/pdf/pdf-download.ts --outDir .test-build-expansion --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-expansion.cjs",
     "test:phaseb": "tsc lib/video/video-watermark.ts lib/workflows/workflow.ts lib/ocr/ocr.ts lib/social/share-policy.ts lib/social/share-security.ts --outDir .test-build-phaseb --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-phaseb.cjs",
     "test:phasec": "tsc lib/community/policy.ts lib/community/trust-analysis.ts lib/workflows/workflow.ts lib/membership/tiers.ts --outDir .test-build-phasec --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-phasec.cjs",
-    "test:pdftext": "tsc lib/pdf/content-stream.ts lib/pdf/text-edit.ts lib/pdf/page-editor.ts lib/pdf/pdf-validation.ts lib/pdf/pdf-download.ts lib/pdf/types.ts --outDir .test-build-pdftext --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-pdftext.cjs"
+    "test:pdftext": "tsc lib/pdf/content-stream.ts lib/pdf/text-edit.ts lib/pdf/page-editor.ts lib/pdf/pdf-validation.ts lib/pdf/pdf-download.ts lib/pdf/types.ts --outDir .test-build-pdftext --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-pdftext.cjs",
+    "test:phase-d": "node scripts/test-phase-d.cjs",
+    "test": "npm run test:supabase && npm run test:image && npm run test:pdf && npm run test:payments && npm run test:qr-payments && npm run test:membership && npm run test:credits && npm run test:social && npm run test:developer && npm run test:redeem && npm run test:admin && npm run test:billing && npm run test:expansion && npm run test:phaseb && npm run test:phasec && npm run test:pdftext && npm run test:phase-d"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
