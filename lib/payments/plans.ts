@@ -13,7 +13,7 @@
  * the source of truth for plan + usage counts (see PAYMENTS.md).
  */
 
-export type PlanId = "free" | "pro_monthly" | "pro_yearly";
+export type PlanId = "free" | "pro_monthly" | "pro_yearly" | "team_monthly" | "team_yearly";
 export type PaidPlanId = Exclude<PlanId, "free">;
 export type PaymentMode = "test" | "live";
 
@@ -32,6 +32,8 @@ export interface PlanDef {
 export interface PlanOverrides {
   monthlyAmountCents?: number;
   yearlyAmountCents?: number;
+  teamMonthlyAmountCents?: number;
+  teamYearlyAmountCents?: number;
   currency?: string;
   freeDailyLimit?: number;
 }
@@ -41,6 +43,10 @@ export const DEFAULT_FREE_DAILY_LIMIT = 20;
 export const DEFAULT_MONTHLY_AMOUNT_CENTS = 800;
 /** $80.00/year = two months free vs monthly billing. Confirm before launch. */
 export const DEFAULT_YEARLY_AMOUNT_CENTS = 8000;
+/** $24.00/seat/month — matches the pricing page's Team price. */
+export const DEFAULT_TEAM_MONTHLY_AMOUNT_CENTS = 2400;
+/** $240.00/seat/year — matches Team yearly. */
+export const DEFAULT_TEAM_YEARLY_AMOUNT_CENTS = 24000;
 export const DEFAULT_CURRENCY = "USD";
 
 function positiveInt(v: number | undefined, fallback: number): number {
@@ -74,13 +80,34 @@ export function resolvePlans(overrides: PlanOverrides = {}): Record<PlanId, Plan
       periodDays: 365,
       dailyLimit: null,
     },
+    team_monthly: {
+      id: "team_monthly",
+      label: "Team Monthly",
+      amountCents: positiveInt(overrides.teamMonthlyAmountCents, DEFAULT_TEAM_MONTHLY_AMOUNT_CENTS),
+      currency,
+      periodDays: 30,
+      dailyLimit: null,
+    },
+    team_yearly: {
+      id: "team_yearly",
+      label: "Team Yearly",
+      amountCents: positiveInt(overrides.teamYearlyAmountCents, DEFAULT_TEAM_YEARLY_AMOUNT_CENTS),
+      currency,
+      periodDays: 365,
+      dailyLimit: null,
+    },
   };
 }
 
 export const PLANS: Record<PlanId, PlanDef> = resolvePlans();
 
 export function isPaidPlan(id: string | null | undefined): id is PaidPlanId {
-  return id === "pro_monthly" || id === "pro_yearly";
+  return (
+    id === "pro_monthly" ||
+    id === "pro_yearly" ||
+    id === "team_monthly" ||
+    id === "team_yearly"
+  );
 }
 
 /** Minimal entitlement shape needed for plan resolution (DB-row compatible). */

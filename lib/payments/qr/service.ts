@@ -57,8 +57,14 @@ export class QrPaymentService {
     let amount: number;
     if (params.plan === "pro_monthly") {
       amount = isTestMode ? rawConfig.testProPriceInr : rawConfig.liveProPriceInr;
-    } else {
+    } else if (params.plan === "pro_yearly") {
       amount = isTestMode ? rawConfig.testProPriceInr * 10 : rawConfig.liveProPriceInr * 10;
+    } else if (params.plan === "team_monthly") {
+      amount = isTestMode ? rawConfig.testProPriceInr * 3 : Math.round(rawConfig.liveProPriceInr * 3);
+    } else if (params.plan === "team_yearly") {
+      amount = isTestMode ? rawConfig.testProPriceInr * 30 : Math.round(rawConfig.liveProPriceInr * 30);
+    } else {
+      amount = isTestMode ? rawConfig.testProPriceInr : rawConfig.liveProPriceInr;
     }
 
     const now = new Date();
