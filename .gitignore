@@ -18,3 +18,4 @@ next-env.d.ts
 .test-build-expansion/
 .test-build-phaseb/
 .test-build-phasec/
+.test-build-pdftext/

@@ -32,8 +32,9 @@ import { createZip, ZipError } from "@/lib/archive/zip";
 import { downloadBlob } from "@/lib/image/image-download";
 import { useRecordHistory } from "@/components/auth/useRecordHistory";
 import { useCreditGate } from "@/components/credits/useCreditGate";
+import PdfTextEditor from "./PdfTextEditor";
 
-type Tab = "pages" | "watermark" | "numbers" | "metadata";
+type Tab = "pages" | "watermark" | "numbers" | "metadata" | "text";
 
 const ANCHORS: Anchor[] = ["top-left", "top-center", "top-right", "middle-left", "center", "middle-right", "bottom-left", "bottom-center", "bottom-right"];
 const NUMBER_ANCHORS: PageNumberAnchor[] = ANCHORS.filter((a) => a !== "center") as PageNumberAnchor[];
@@ -132,6 +133,14 @@ export default function PdfEditorWorkspace({ tool }: { tool: Tool }) {
     if (isIdentity) return file;
     const out = await buildEditedPdf(file, sequence);
     return new File([await out.blob.arrayBuffer()], file.name, { type: "application/pdf" });
+  };
+
+  /** Text-tab composition: text-edited bytes → page plan → File (identity-safe). */
+  const composeEditedBytes = async (bytes: Uint8Array): Promise<File> => {
+    const src = new File([bytes.slice().buffer as ArrayBuffer], file?.name ?? "document.pdf", { type: "application/pdf" });
+    if (isIdentity) return src;
+    const out = await buildEditedPdf(src, sequence);
+    return new File([await out.blob.arrayBuffer()], src.name, { type: "application/pdf" });
   };
 
   /** Shared gated export runner: quote → work → settle/refund → download → history. */
@@ -262,16 +271,16 @@ export default function PdfEditorWorkspace({ tool }: { tool: Tool }) {
 
           {file && (
             <div style={{ marginTop: 18 }}>
-              <Segmented label="Editor section" options={["Pages", "Watermark", "Page numbers", "Metadata"]} value={tab === "pages" ? "Pages" : tab === "watermark" ? "Watermark" : tab === "numbers" ? "Page numbers" : "Metadata"} onChange={(v) => setTab(v === "Pages" ? "pages" : v === "Watermark" ? "watermark" : v === "Page numbers" ? "numbers" : "metadata")} />
+              <Segmented label="Editor section" options={["Pages", "Text", "Watermark", "Page numbers", "Metadata"]} value={tab === "pages" ? "Pages" : tab === "text" ? "Text" : tab === "watermark" ? "Watermark" : tab === "numbers" ? "Page numbers" : "Metadata"} onChange={(v) => setTab(v === "Pages" ? "pages" : v === "Text" ? "text" : v === "Watermark" ? "watermark" : v === "Page numbers" ? "numbers" : "metadata")} />
             </div>
           )}
         </motion.section>
 
-        <motion.section initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.75, delay: 0.24, ease: [0.33, 1, 0.68, 1] }} style={SURFACE_CARD} aria-label="PDF editor">
+        <motion.section initial={{ opacity: 0, y: 26 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.75, delay: 0.24, ease: [0.33, 1, 0.68, 1] }} style={tab === "text" && file ? { ...SURFACE_CARD, gridColumn: "1 / -1" } : SURFACE_CARD} aria-label="PDF editor">
           {!file ? (
             <p style={{ fontSize: 14, color: "var(--muted)", lineHeight: 1.65, margin: 0 }}>
               Load a PDF to see its pages. The <strong>Pages</strong> tab reorders, rotates, duplicates and deletes pages and extracts selections;
-              <strong> Watermark</strong> and <strong>Page numbers</strong> stamp finished pages; <strong>Metadata</strong> edits document properties.
+              <strong> Watermark</strong> and <strong>Page numbers</strong> stamp finished pages; <strong>Metadata</strong> edits document properties; <strong>Text</strong> rewrites the words inside your pages.
               Page edits compose underneath every export, so one download contains everything.
             </p>
           ) : tab === "pages" ? (
@@ -427,7 +436,7 @@ export default function PdfEditorWorkspace({ tool }: { tool: Tool }) {
                 <Download size={15} aria-hidden /> Add page numbers & download
               </button>
             </div>
-          ) : (
+          ) : tab === "metadata" ? (
             <div>
               <p className="font-display" style={{ fontSize: 18, fontWeight: 700, margin: "0 0 4px" }}>Document metadata</p>
               <p style={{ fontSize: 13, color: "var(--muted)", margin: "0 0 8px", lineHeight: 1.55 }}>
@@ -460,6 +469,14 @@ export default function PdfEditorWorkspace({ tool }: { tool: Tool }) {
                 <Download size={15} aria-hidden /> Save metadata & download
               </button>
             </div>
+          ) : (
+            <PdfTextEditor
+              key={`${file.name}|${file.size}|${file.lastModified}`}
+              file={file}
+              compose={composeEditedBytes}
+              onExport={(label, work) => void runExport(label, work)}
+              busy={!!busy}
+            />
           )}
 
           {done && (
