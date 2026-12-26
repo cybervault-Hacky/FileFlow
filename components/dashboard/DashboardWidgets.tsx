@@ -849,15 +849,7 @@ export default function DashboardWidgets({
   };
 
   return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-        gap: 16,
-        marginTop: 22,
-        alignItems: "stretch",
-      }}
-    >
+    <div className="dashboard-grid">
       {layout
         .filter((w) => w.visible || editMode)
         .map((w, idx) => {
