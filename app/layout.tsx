@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   title: "FileFlow — Every file. One simple workflow.",
   description:
     "Convert, compress and organize your files with tools designed to make work effortless. Image converter, compressor, resizer, PDF merger and splitter.",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

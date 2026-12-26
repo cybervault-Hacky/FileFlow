@@ -19,3 +19,4 @@ next-env.d.ts
 .test-build-phaseb/
 .test-build-phasec/
 .test-build-pdftext/
+.test-build-qr-payments/

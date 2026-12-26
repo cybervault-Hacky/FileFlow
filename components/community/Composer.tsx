@@ -139,6 +139,8 @@ export default function Composer({
   const [error, setError] = useState<string | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [postId, setPostId] = useState<string | null>(initial?.id ?? null);
+  const [stagedFiles, setStagedFiles] = useState<File[]>([]);
+  const stagedFileRef = useRef<HTMLInputElement | null>(null);
   const [savedWorkflows, setSavedWorkflows] = useState<SavedWorkflow[]>([]);
   const [pickedWorkflowId, setPickedWorkflowId] = useState<string>("");
 
@@ -178,9 +180,26 @@ export default function Composer({
       const res = initial
         ? await updatePost(initial.id, payload)
         : await createPost(payload);
-      setPostId(res.post.id);
+      let post = res.post;
+      if (stagedFiles.length > 0) {
+        for (const f of stagedFiles) {
+          try {
+            await uploadPostAsset(post.id, f);
+          } catch {
+            /* ignore individual upload failure */
+          }
+        }
+        try {
+          const refreshed = await fetchPost(post.id);
+          post = refreshed.post;
+        } catch {
+          /* fallback to created post */
+        }
+        setStagedFiles([]);
+      }
+      setPostId(post.id);
       setConfirmPublish(false);
-      onDone?.(res.post);
+      onDone?.(post);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t save this post.");
     } finally {
@@ -277,9 +296,58 @@ export default function Composer({
 
       {postId && <AssetManager postId={postId} />}
       {!postId && (
-        <p style={{ margin: 0, fontSize: 12, color: "var(--faint)" }}>
-          Save the post first to attach files or an image preview.
-        </p>
+        <div style={{ display: "grid", gap: 8 }}>
+          <p style={{ margin: 0, fontSize: 12.5, fontWeight: 650, color: "var(--muted)" }}>Attachments</p>
+          <p style={{ margin: 0, fontSize: 12, color: "var(--muted)", lineHeight: 1.55 }}>
+            Attach images (PNG, JPEG, WebP, GIF) or files (PDF, ZIP, DOCX, XLSX). Files are uploaded when your post is created.
+          </p>
+          {stagedFiles.length > 0 && (
+            <ul style={{ margin: 0, padding: 0, listStyle: "none", display: "grid", gap: 6 }}>
+              {stagedFiles.map((f, i) => (
+                <li key={`${f.name}-${i}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+                  <Paperclip size={14} style={{ color: "var(--muted)", flexShrink: 0 }} />
+                  <span style={{ flex: 1, minWidth: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.name}</span>
+                  <span style={{ color: "var(--muted)", fontSize: 12 }}>{Math.max(1, Math.round(f.size / 1024))} KB</span>
+                  <button
+                    type="button"
+                    onClick={() => setStagedFiles((prev) => prev.filter((_, idx) => idx !== i))}
+                    aria-label={`Remove ${f.name}`}
+                    style={{ display: "inline-flex", padding: 6, borderRadius: 8, border: "1px solid var(--line)", background: "var(--surface)", cursor: "pointer", color: "#b42318" }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div>
+            <input
+              ref={stagedFileRef}
+              type="file"
+              multiple
+              accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/plain,text/csv,application/zip,.docx,.xlsx,.pptx"
+              hidden
+              aria-hidden="true"
+              tabIndex={-1}
+              onChange={(e) => {
+                if (e.target.files) {
+                  const newFiles = Array.from(e.target.files);
+                  setStagedFiles((prev) => [...prev, ...newFiles].slice(0, 6));
+                }
+                if (stagedFileRef.current) stagedFileRef.current.value = "";
+              }}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ padding: "9px 14px", fontSize: 13 }}
+              disabled={busy || stagedFiles.length >= 6}
+              onClick={() => stagedFileRef.current?.click()}
+            >
+              <Upload size={14} /> Add attachments ({stagedFiles.length}/6)
+            </button>
+          </div>
+        </div>
       )}
 
       {error && (

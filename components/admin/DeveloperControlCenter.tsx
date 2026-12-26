@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  CreditCard,
   Crown,
   Gift,
   Loader2,
@@ -33,6 +34,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import AdminPaymentsSection from "./AdminPaymentsSection";
 import { MEMBERSHIP_TIERS, type IdentityTier } from "@/lib/membership/tiers";
 import {
   ActivityChart,
@@ -245,7 +247,7 @@ interface UserDetail {
   }>;
 }
 
-type TabId = "overview" | "users" | "memberships" | "moderation" | "analytics" | "audit";
+type TabId = "overview" | "users" | "memberships" | "moderation" | "analytics" | "audit" | "payments";
 
 const TABS: Array<{ id: TabId; label: string; icon: typeof Activity }> = [
   { id: "overview", label: "Overview", icon: Activity },
@@ -254,6 +256,7 @@ const TABS: Array<{ id: TabId; label: string; icon: typeof Activity }> = [
   { id: "moderation", label: "Moderation", icon: ShieldOff },
   { id: "analytics", label: "Analytics", icon: BarChart3 },
   { id: "audit", label: "Audit Logs", icon: Lock },
+  { id: "payments", label: "Payments", icon: CreditCard },
 ];
 
 // ------------------------------------------------------------------ helpers
@@ -1488,6 +1491,13 @@ export default function DeveloperControlCenter() {
               <Pager page={auditData.page} totalPages={auditData.total_pages} total={auditData.total} onPage={(pg) => { setAuditPage(pg); void loadAudit(pg, auditAction); }} />
             )}
           </div>
+        </motion.div>
+      )}
+
+      {/* ---------------------------------------------------------- PAYMENTS */}
+      {tab === "payments" && (
+        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+          <AdminPaymentsSection currentUserId={user?.id} />
         </motion.div>
       )}
 

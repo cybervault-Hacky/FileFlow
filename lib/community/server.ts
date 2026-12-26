@@ -34,10 +34,11 @@ export async function getProfileByUsername(
   admin: SupabaseClient,
   username: string
 ): Promise<CommunityProfileRow | null> {
+  const clean = username.trim().toLowerCase();
   const { data } = await admin
     .from("profiles")
     .select(PROFILE_COLS)
-    .eq("username", username)
+    .ilike("username", clean)
     .maybeSingle();
   return (data as CommunityProfileRow | null) ?? null;
 }
@@ -332,7 +333,17 @@ export async function notifyDeveloperVerification(
 ): Promise<void> {
   try {
     const { data } = await admin.from("developer_accounts").select("user_id").limit(1);
-    const devId = (data?.[0] as { user_id: string } | undefined)?.user_id;
+    let devId = (data?.[0] as { user_id: string } | undefined)?.user_id;
+
+    if (!devId) {
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("id")
+        .ilike("username", "developer")
+        .maybeSingle();
+      devId = profile?.id;
+    }
+
     if (!devId) return;
     await notifyUser(admin, {
       userId: devId,
