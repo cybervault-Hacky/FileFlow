@@ -114,8 +114,28 @@ export default function NotificationsBell() {
             boxShadow: "0 24px 50px rgba(16,24,40,.18)", padding: 10, display: "block",
           }}
         >
-          <span style={{ display: "block", padding: "6px 8px 8px", fontSize: 13.5, fontWeight: 700 }}>Notifications</span>
-          {items.length ? items.map((n) => (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px 8px" }}>
+            <span style={{ fontSize: 13.5, fontWeight: 700 }}>Notifications</span>
+            {unread > 0 && (
+              <button
+                type="button"
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  await fetch("/api/notifications/read", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                  });
+                  setItems((prev) => prev.map((item) => ({ ...item, is_read: true })));
+                }}
+                style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, fontWeight: 650, color: "var(--blue)", cursor: "pointer" }}
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+          {items.length ? items.slice(0, 10).map((n) => (
             <button
               key={n.id} onClick={() => go(n)}
               style={{ display: "flex", gap: 10, width: "100%", textAlign: "left", padding: "9px 10px", borderRadius: 12, background: n.is_read ? "transparent" : "var(--bg)", border: 0, cursor: "pointer", color: "inherit", alignItems: "flex-start" }}
@@ -146,6 +166,28 @@ export default function NotificationsBell() {
               Nothing yet. Friend requests, messages, shared files and referral rewards will appear here.
             </span>
           )}
+          <div style={{ borderTop: "1px solid var(--line)", marginTop: 6, paddingTop: 6, textAlign: "center" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                router.push("/app/notifications");
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                padding: "6px 8px",
+                fontSize: 12,
+                fontWeight: 650,
+                color: "var(--blue)",
+                cursor: "pointer",
+                width: "100%",
+                borderRadius: 8,
+              }}
+            >
+              View Notification Center →
+            </button>
+          </div>
         </span>
       )}
     </span>
