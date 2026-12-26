@@ -174,6 +174,16 @@ export default function CommandPalette() {
         shortcut: "G U",
       },
       {
+        id: "nav:security",
+        title: "Account Security Center",
+        description: "Audit sessions, manage authentication providers, password, and privacy",
+        category: "Navigation",
+        keywords: ["security", "password", "sessions", "auth", "privacy", "blocked", "deletion", "danger"],
+        icon: ShieldCheck,
+        action: () => router.push("/app/security"),
+        shortcut: "G S",
+      },
+      {
         id: "nav:workspace",
         title: "My Workspace",
         description: "Personal workspace hub with pinned tools and custom sections",

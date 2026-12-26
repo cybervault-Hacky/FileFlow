@@ -78,6 +78,9 @@ export default function GlobalShortcutsProvider({
         case "nav_usage":
           router.push("/app/usage");
           break;
+        case "nav_security":
+          router.push("/app/security");
+          break;
         case "tool_image_converter":
           router.push("/app/tools/image-converter");
           break;

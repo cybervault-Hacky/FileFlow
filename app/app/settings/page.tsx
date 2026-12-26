@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Bell, Moon, Globe, ShieldCheck, ChevronRight, LogOut } from "lucide-react";
+import { Bell, Moon, Globe, ShieldCheck, ChevronRight, LogOut, ArrowRight } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { authInputStyle } from "@/components/auth/AuthShell";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -400,9 +400,18 @@ export default function SettingsPage() {
             </div>
             {pwMsg && <p role="status" style={{ marginTop: 12, fontSize: 13.5, color: "#0b6e4c", fontWeight: 600 }}>{pwMsg}</p>}
             {pwErr && <p role="alert" style={{ marginTop: 12, fontSize: 13.5, color: "#b3261e", fontWeight: 600 }}>{pwErr}</p>}
-            <button type="submit" disabled={pwBusy} className="btn btn-dark" style={{ marginTop: 16, padding: "12px 20px", fontSize: 14, opacity: pwBusy ? 0.7 : 1 }}>
-              {pwBusy ? "Updating…" : "Change password"}
-            </button>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16, flexWrap: "wrap", gap: 10 }}>
+              <button type="submit" disabled={pwBusy} className="btn btn-dark" style={{ padding: "12px 20px", fontSize: 14, opacity: pwBusy ? 0.7 : 1 }}>
+                {pwBusy ? "Updating…" : "Change password"}
+              </button>
+              <Link
+                href="/app/security"
+                className="btn btn-secondary"
+                style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, textDecoration: "none", padding: "11px 16px" }}
+              >
+                <ShieldCheck size={15} /> Account Security Center <ArrowRight size={13} />
+              </Link>
+            </div>
           </motion.form>
 
           <RedeemSection />

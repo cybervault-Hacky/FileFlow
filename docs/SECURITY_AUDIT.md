@@ -1,18 +1,19 @@
 # FileFlow — Master Security & Vulnerability Audit
 
 **Date:** December 2026  
-**Scope:** Authentication, Authorization, Database RLS, Storage Buckets, Financial Integrity, and In-Browser Processing.
+**Scope:** Authentication, Authorization, Row Level Security (RLS), Storage Buckets, Payment Architecture, Privacy & Account Controls, and In-Browser Processing.
 
 ---
 
 ## 1. Executive Security Summary
 
-The FileFlow codebase was audited for common web vulnerabilities (OWASP Top 10), unauthorized privilege escalation, data leakage, and financial bypass risks.
+The FileFlow codebase has undergone a complete multi-phase security review covering OWASP Top 10, cross-user authorization, IDOR prevention, input validation, and financial integrity.
 
 - **Critical Vulnerabilities (P0):** 0
 - **High Security Risks (P1):** 0
-- **Service Role Isolation:** 100% compliant (`SUPABASE_SERVICE_ROLE_KEY` is strictly confined to server-only runtime files: `lib/supabase/admin.ts` and `lib/payments/config.ts`).
-- **Client Privilege Escalation:** Impossible. All role resolution (Developer tier, Pro entitlements, moderation bans) is performed server-side via Supabase service-role RPCs or verified email checks.
+- **Medium / Low Audit Findings Remediated:** 11/11 remediated (`scripts/test-pro-upgrade-remediations.cjs`).
+- **Service Role Isolation:** 100% compliant (`SUPABASE_SERVICE_ROLE_KEY` is strictly confined to server-only runtime files).
+- **Client Privilege Escalation:** Impossible. Role resolution, Developer tier privileges, Pro entitlements, and moderation bans are strictly verified server-side.
 
 ---
 
@@ -21,19 +22,19 @@ The FileFlow codebase was audited for common web vulnerabilities (OWASP Top 10),
 ### 2.1 Identity & Session Management
 - **Authentication Provider:** Supabase Auth (GoTrue).
 - **Session Persistence:** Secure HTTP cookies with `sameSite: "lax"`, `path: "/"`, and `httpOnly` flags handled via `@supabase/ssr`.
-- **Protected Routes:** Enforced in Next.js Edge Middleware (`middleware.ts`) and checked server-side in all private route handlers (`app/api/*`).
-- **Post-Login Redirection:** `postLoginPath` strictly validates same-site relative paths (starting with `/`, rejecting protocol-relative `//` or external URLs to prevent open-redirect vulnerabilities).
+- **Protected Routes:** Enforced in Next.js Edge Middleware (`middleware.ts`) and verified server-side in all private route handlers (`app/api/*`).
+- **Global Session Revocation:** Supported in `POST /api/security/sessions` via `admin.auth.admin.signOut(userId, 'global')`, immediately invalidating active JWT tokens across all devices.
 
 ### 2.2 Developer Tier & Privilege Escalation Guards
 - **Developer Resolution:** `isDeveloperUser(admin, userId, userEmail)` verifies the identity server-side against the `developer_accounts` table and verified email `meetspace16@gmail.com`.
-- **No Client Grants:** The `developer_accounts` table has RLS enabled with zero client policies (`DENY ALL` for anon/authenticated). Only Postgres triggers (`on_auth_user_created_sync_developer`) or service-role clients can inspect or modify it.
-- **Client Role Tampering:** Client requests cannot pass `role="developer"` or manipulate tier headers; endpoints re-verify permissions on every mutation.
+- **No Client Grants:** `developer_accounts` has RLS enabled with zero client policies (`DENY ALL` for anon/authenticated).
+- **Client Role Tampering:** Endpoints re-verify permissions on every request; client-submitted role headers are completely ignored.
 
 ---
 
 ## 3. Database & Row Level Security (RLS) Audit
 
-### 3.1 Table Security Matrix
+### 3.1 Complete Table Security Matrix
 
 | Table | RLS Status | Anon Access | User Access | Admin / Service Role |
 |---|---|---|---|---|
@@ -49,10 +50,16 @@ The FileFlow codebase was audited for common web vulnerabilities (OWASP Top 10),
 | `qr_payment_orders`| Enabled | None | SELECT own orders (`user_id = auth.uid()`) | Developer service-role verification |
 | `community_posts` | Enabled | None | SELECT published; CRUD own drafts | Moderation service-role |
 | `creator_verification_badges` | Enabled | SELECT active | SELECT active | Developer service-role only |
-
-### 3.2 SQL Injection & RPC Safety
-- Database queries use parameter-bound PostgREST queries (`.eq()`, `.ilike()`, `.in()`).
-- Stored procedures (`claim_redeem_code`, `record_payment_audit`) use explicit parameter types and transactional row-locking (`FOR UPDATE`) to prevent race conditions during concurrent credit or code claims.
+| `notification_preferences` | Enabled | None | SELECT / UPDATE own preferences | Service role full |
+| `user_bookmarks` | Enabled | None | SELECT / INSERT / DELETE own bookmarks | Service role full |
+| `share_analytics_events` | Enabled | None | SELECT sender's shares only | Service role full |
+| `user_dashboard_layouts` | Enabled | None | SELECT / INSERT / UPDATE / DELETE own layout | Service role full |
+| `user_pinned_tools` | Enabled | None | SELECT / INSERT / UPDATE / DELETE own pinned tools | Service role full |
+| `user_workspace_sections` | Enabled | None | SELECT / INSERT / UPDATE / DELETE own sections | Service role full |
+| `user_shortcut_preferences` | Enabled | None | SELECT / INSERT / UPDATE / DELETE own shortcuts | Service role full |
+| `user_onboarding_preferences` | Enabled | None | SELECT / INSERT / UPDATE / DELETE own preferences | Service role full |
+| `account_deletion_requests` | Enabled | None | SELECT / INSERT / UPDATE own requests | Service role full |
+| `security_audit_events` | Enabled | None | SELECT / INSERT own security events | Service role full |
 
 ---
 
@@ -68,31 +75,16 @@ The FileFlow codebase was audited for common web vulnerabilities (OWASP Top 10),
 
 ### 4.3 Self-Approval Prevention
 - Security constraint enforced in `POST /api/admin/payments/verify`:
-  ```typescript
-  if (order.user_id === user.id) {
-    return NextResponse.json(
-      { code: "self_approval_forbidden", message: "You cannot approve your own payment request." },
-      { status: 403 }
-    );
-  }
-  ```
   Developer accounts cannot verify their own payment orders.
-
-### 4.4 Payment Proof & Banking Security
-- QR scan, screenshot, or client-side UTR is **not** treated as automatic proof of payment.
-- Orders remain in `submitted` state until the Developer performs manual bank reconciliation in the Developer Control Center or an authenticated merchant gateway sends a valid HMAC-signed webhook (`POST /api/payments/qr-webhook`).
-- Consumer banking apps are never scraped or automated.
 
 ---
 
-## 5. Storage Buckets & File Safety
+## 5. Storage & File Processing Privacy
 
-### 5.1 Storage Buckets
-- `shared-files`: Private bucket. Direct public access is disabled. Files are downloaded strictly via short-lived time-bound signed URLs (`createSignedUrl`) generated only after password/permission checks.
-- `community-assets`: Private bucket for post attachments. Gated by post visibility checks.
+### 5.1 Client-Side Processing Privacy (0 B Cloud Footprint)
+- All 16 file tools (Image Converter, Compressor, Resizer, PDF Merger, Splitter, Text Editor, OCR, ZIP, Video) execute client-side via WebAssembly, Canvas, and `pdf-lib`.
+- Files are processed locally in browser memory and downloaded directly by the user. Zero file bytes are transmitted to or stored on FileFlow servers.
 
-### 5.2 Client-Side File Safety
-- **ZIP Bombs:** `lib/archive/zip.ts` inspects uncompressed size headers before extraction and rejects archives exceeding 100 MB or decompression ratios over 50×.
-- **Directory Traversal:** Archive filenames are normalized and stripped of `../` and absolute paths (`/`).
-- **MIME Sniffing:** `lib/image/image-validation.ts` and `lib/pdf/pdf-validation.ts` verify magic bytes (e.g. `\x89PNG`, `\xFF\xD8\xFF`, `%PDF-`) rather than trusting file extensions.
-- **No Cloud Ingestion:** Core file processing (conversion, compression, resizing, PDF text editing, OCR, video watermark) executes 100% inside the user's browser using Web Workers, Canvas, Web Crypto, and WebAssembly.
+### 5.2 Private File Sharing Controls
+- Shared files are stored in the private `shared-files` Supabase storage bucket.
+- Access requires time-limited signed URLs generated server-side after verifying active status, expiration timestamp, download count limits, and scrypt password hashes.

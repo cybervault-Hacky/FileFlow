@@ -107,6 +107,14 @@ export const DEFAULT_SHORTCUTS: ShortcutDefinition[] = [
     defaultKeys: "Mod+Shift+U",
     customizable: true,
   },
+  {
+    id: "nav_security",
+    title: "Go to Account Security Center",
+    description: "Open authentication methods, active sessions, and privacy controls.",
+    category: "Navigation",
+    defaultKeys: "Mod+Shift+X",
+    customizable: true,
+  },
 
   // Direct Tool Launches
   {

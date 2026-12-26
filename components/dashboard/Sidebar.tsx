@@ -50,6 +50,7 @@ const NAV = [
   { label: "Chat", href: "/app/chat", icon: MessageCircle },
   { label: "Community", href: "/app/community", icon: Globe },
   { label: "Notifications", href: "/app/notifications", icon: Bell },
+  { label: "Security", href: "/app/security", icon: ShieldCheck },
   { label: "Settings", href: "/app/settings", icon: Settings },
 ];
 
@@ -83,6 +84,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
     label === "Chat" ? counts?.unreadMessages ?? 0 : 0;
   const isActive = (label: string) => {
     if (label === "Settings") return pathname === "/app/settings";
+    if (label === "Security") return pathname.startsWith("/app/security");
     if (label === "Onboarding") return pathname.startsWith("/app/onboarding");
     if (label === "Storage & Usage") return pathname.startsWith("/app/usage");
     if (label === "My Workspace") return pathname.startsWith("/app/workspace");
