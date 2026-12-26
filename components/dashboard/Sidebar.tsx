@@ -34,6 +34,7 @@ import MembershipBadge from "@/components/membership/MembershipBadge";
 import { useMembership } from "@/components/membership/useMembership";
 import { fetchSocialCounts, type SocialCounts } from "@/lib/social/client";
 import NotificationsBell from "@/components/dashboard/NotificationsBell";
+import Logo from "@/components/layout/Logo";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
@@ -183,7 +184,18 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "22px 16px" }}>
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "18px 16px" }}>
+      <div style={{ padding: "0 8px 16px" }}>
+        <Link
+          href="/app"
+          onClick={onNavigate}
+          aria-label="FileFlow Dashboard"
+          style={{ display: "inline-flex", textDecoration: "none" }}
+        >
+          <Logo />
+        </Link>
+      </div>
+
       <button
         type="button"
         onClick={() => {
@@ -203,7 +215,7 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
           fontSize: 13.5,
           fontWeight: 550,
           cursor: "pointer",
-          marginBottom: 16,
+          marginBottom: 14,
           transition: "border-color 0.2s, color 0.2s",
         }}
       >
@@ -224,7 +236,7 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
         </kbd>
       </button>
 
-      <div style={{ marginTop: 0 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", margin: "0 -8px", padding: "0 8px", scrollbarWidth: "thin", scrollbarColor: "var(--line-2) transparent" }}>
         <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, padding: "0 14px", marginBottom: 10 }}>
           Workspace
         </p>
@@ -333,17 +345,20 @@ export default function Sidebar() {
           justifyContent: "space-between",
         }}
       >
-        <div style={{ display: "flex", gap: 9, alignItems: "center", marginLeft: "auto" }}>
-          <a href="#upload" className="btn btn-blue" style={{ padding: "10px 16px", fontSize: 13.5 }}>
-            <Upload size={15} /> Upload
+        <Link href="/app" style={{ display: "inline-flex", textDecoration: "none" }}>
+          <Logo />
+        </Link>
+        <div style={{ display: "flex", gap: 9, alignItems: "center" }}>
+          <a href="#upload" className="btn btn-blue" style={{ padding: "9px 15px", fontSize: 13 }}>
+            <Upload size={14} /> Upload
           </a>
           <button
             aria-label="Open navigation"
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen(true)}
-            style={{ width: 42, height: 42, borderRadius: 12, border: "1px solid var(--line-2)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            style={{ width: 40, height: 40, borderRadius: 12, border: "1px solid var(--line-2)", background: "var(--surface)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
           >
-            <Menu size={19} />
+            <Menu size={18} />
           </button>
         </div>
       </div>

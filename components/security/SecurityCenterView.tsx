@@ -330,6 +330,7 @@ export function SecurityCenterView() {
 
       {/* Navigation Tabs */}
       <div
+        className="no-scrollbar"
         style={{
           display: "flex",
           gap: 6,

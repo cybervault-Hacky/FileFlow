@@ -475,7 +475,8 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
               borderRadius: 999,
               border: "1px solid var(--line)",
               background: "var(--surface)",
-              minWidth: 200,
+              flex: "1 1 180px",
+              maxWidth: 260,
             }}
           >
             <Search size={15} style={{ color: "var(--muted)", flexShrink: 0 }} />
@@ -679,6 +680,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.transform = "translateY(0)";
+                    e.currentTarget.style.borderColor = "var(--line)";
                     e.currentTarget.style.boxShadow = "none";
                   }}
                 >

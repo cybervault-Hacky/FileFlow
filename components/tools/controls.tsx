@@ -69,5 +69,7 @@ export const inputStyle = {
   padding: "11px 14px",
   fontSize: 14.5,
   background: "var(--surface)",
+  color: "var(--ink)",
   outline: "none",
+  transition: "border-color .2s, box-shadow .2s",
 } as const;
