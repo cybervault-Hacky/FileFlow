@@ -30,5 +30,18 @@ export async function POST(request: Request) {
   );
   const [low, high] = pairOf(user.id, userId);
   await admin.from("friendships").delete().eq("user_low", low).eq("user_high", high);
+
+  // Clean up follow relationships both ways when blocking
+  await admin
+    .from("creator_follows")
+    .delete()
+    .eq("follower_id", user.id)
+    .eq("followee_id", userId);
+  await admin
+    .from("creator_follows")
+    .delete()
+    .eq("follower_id", userId)
+    .eq("followee_id", user.id);
+
   return NextResponse.json({ status: "blocked" });
 }

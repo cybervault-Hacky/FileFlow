@@ -24,11 +24,14 @@ interface CollectionRow {
   title: string;
   description: string | null;
   is_public: boolean;
+  cover_preset?: string | null;
+  cover_url?: string | null;
+  sort_order?: string | null;
   created_at: string;
   updated_at: string;
 }
 
-async function withCounts(admin: SupabaseClient, rows: CollectionRow[]) {
+async function withCounts(admin: SupabaseClient, rows: CollectionRow[], sort = "recent") {
   if (!rows.length) return [];
   const { data: items } = await admin
     .from("community_collection_items")
@@ -38,24 +41,37 @@ async function withCounts(admin: SupabaseClient, rows: CollectionRow[]) {
   for (const i of (items ?? []) as Array<{ collection_id: string }>) {
     counts.set(i.collection_id, (counts.get(i.collection_id) ?? 0) + 1);
   }
-  return rows.map((r) => ({
+  const result = rows.map((r) => ({
     id: r.id,
     title: r.title,
     description: r.description,
     isPublic: r.is_public,
+    coverPreset: r.cover_preset ?? "midnight",
+    coverUrl: r.cover_url ?? null,
+    sortOrder: r.sort_order ?? "recent",
     itemCount: counts.get(r.id) ?? 0,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   }));
+
+  if (sort === "title") {
+    result.sort((a, b) => a.title.localeCompare(b.title));
+  } else if (sort === "items") {
+    result.sort((a, b) => b.itemCount - a.itemCount);
+  }
+
+  return result;
 }
 
 /** GET /api/community/collections — mine by default; ?username= lists
- *  that creator's PUBLIC collections only. */
+ *  that creator's PUBLIC collections only. ?sort=recent|title|items */
 export async function GET(request: Request) {
   const ctx = await authed();
   if ("error" in ctx) return ctx.error;
   const { user, admin } = ctx;
-  const username = (new URL(request.url).searchParams.get("username") ?? "").toLowerCase();
+  const url = new URL(request.url);
+  const username = (url.searchParams.get("username") ?? "").toLowerCase();
+  const sort = url.searchParams.get("sort") ?? "recent";
 
   let ownerId = user.id;
   let publicOnly = false;
@@ -67,15 +83,15 @@ export async function GET(request: Request) {
   }
   const q = admin
     .from("community_collections")
-    .select("id, owner_id, title, description, is_public, created_at, updated_at")
+    .select("id, owner_id, title, description, is_public, cover_preset, cover_url, sort_order, created_at, updated_at")
     .eq("owner_id", ownerId)
     .order("updated_at", { ascending: false })
     .limit(50);
   const { data } = publicOnly ? await q.eq("is_public", true) : await q;
-  return NextResponse.json({ collections: await withCounts(admin, (data ?? []) as CollectionRow[]) });
+  return NextResponse.json({ collections: await withCounts(admin, (data ?? []) as CollectionRow[], sort) });
 }
 
-/** POST /api/community/collections {title, description?, isPublic?} */
+/** POST /api/community/collections {title, description?, isPublic?, coverPreset?, coverUrl?} */
 export async function POST(request: Request) {
   const ctx = await authed();
   if ("error" in ctx) return ctx.error;
@@ -89,6 +105,10 @@ export async function POST(request: Request) {
   if (description.length > POST_LIMITS.collectionDescriptionMax) {
     return NextResponse.json({ code: "invalid_collection", message: `Descriptions can be at most ${POST_LIMITS.collectionDescriptionMax} characters.` }, { status: 400 });
   }
+
+  const coverPreset = typeof body?.coverPreset === "string" ? body.coverPreset.trim().slice(0, 50) : "midnight";
+  const coverUrl = typeof body?.coverUrl === "string" ? body.coverUrl.trim().slice(0, 500) : null;
+
   const { data, error } = await admin
     .from("community_collections")
     .insert({
@@ -96,8 +116,11 @@ export async function POST(request: Request) {
       title,
       description: description || null,
       is_public: body?.isPublic === true,
+      cover_preset: coverPreset,
+      cover_url: coverUrl,
+      sort_order: "recent",
     })
-    .select("id, owner_id, title, description, is_public, created_at, updated_at")
+    .select("id, owner_id, title, description, is_public, cover_preset, cover_url, sort_order, created_at, updated_at")
     .single();
   if (error || !data) return NextResponse.json({ code: "collection_failed" }, { status: 500 });
   const [created] = await withCounts(admin, [data as CollectionRow]);

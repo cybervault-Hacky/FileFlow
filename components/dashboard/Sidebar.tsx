@@ -19,6 +19,13 @@ import {
   MessageCircle,
   ShieldCheck,
   Globe,
+  Bookmark,
+  Activity,
+  Bell,
+  Search,
+  Briefcase,
+  Sparkles,
+  HardDrive,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
@@ -30,13 +37,20 @@ import NotificationsBell from "@/components/dashboard/NotificationsBell";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
+  { label: "Onboarding", href: "/app/onboarding", icon: Sparkles },
+  { label: "My Workspace", href: "/app/workspace", icon: Briefcase },
   { label: "All Tools", href: "/app#tools", icon: Layers },
   { label: "Image Tools", href: "/app?tools=image#tools", icon: ImageIcon },
   { label: "PDF Tools", href: "/app?tools=pdf#tools", icon: FileText },
+  { label: "Saved Items", href: "/app/saved", icon: Bookmark },
+  { label: "Activity", href: "/app/activity", icon: Activity },
+  { label: "Storage & Usage", href: "/app/usage", icon: HardDrive },
   { label: "Recent Files", href: "/app#recent", icon: Clock },
   { label: "Friends", href: "/app/friends", icon: Users },
   { label: "Chat", href: "/app/chat", icon: MessageCircle },
   { label: "Community", href: "/app/community", icon: Globe },
+  { label: "Notifications", href: "/app/notifications", icon: Bell },
+  { label: "Security", href: "/app/security", icon: ShieldCheck },
   { label: "Settings", href: "/app/settings", icon: Settings },
 ];
 
@@ -70,9 +84,16 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
     label === "Chat" ? counts?.unreadMessages ?? 0 : 0;
   const isActive = (label: string) => {
     if (label === "Settings") return pathname === "/app/settings";
+    if (label === "Security") return pathname.startsWith("/app/security");
+    if (label === "Onboarding") return pathname.startsWith("/app/onboarding");
+    if (label === "Storage & Usage") return pathname.startsWith("/app/usage");
+    if (label === "My Workspace") return pathname.startsWith("/app/workspace");
     if (label === "Friends") return pathname === "/app/friends";
     if (label === "Chat") return pathname.startsWith("/app/chat");
     if (label === "Community") return pathname.startsWith("/app/community");
+    if (label === "Saved Items") return pathname.startsWith("/app/saved");
+    if (label === "Activity") return pathname.startsWith("/app/activity");
+    if (label === "Notifications") return pathname.startsWith("/app/notifications");
     if (label === "Control Center") return pathname.startsWith("/app/developer");
     if (label === "Overview") return pathname === "/app";
     return false;
@@ -163,7 +184,47 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "22px 16px" }}>
-      <div style={{ marginTop: 8 }}>
+      <button
+        type="button"
+        onClick={() => {
+          onNavigate?.();
+          window.dispatchEvent(new CustomEvent("fileflow:open-palette"));
+        }}
+        aria-label="Open Command Palette"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          padding: "10px 14px",
+          borderRadius: 12,
+          border: "1px solid var(--line)",
+          background: "var(--surface)",
+          color: "var(--muted)",
+          fontSize: 13.5,
+          fontWeight: 550,
+          cursor: "pointer",
+          marginBottom: 16,
+          transition: "border-color 0.2s, color 0.2s",
+        }}
+      >
+        <Search size={15} style={{ color: "var(--muted)" }} />
+        <span style={{ flex: 1, textAlign: "left" }}>Search tools, pages…</span>
+        <kbd
+          style={{
+            fontSize: 10.5,
+            fontWeight: 700,
+            padding: "2px 6px",
+            borderRadius: 5,
+            background: "var(--bg-soft)",
+            border: "1px solid var(--line)",
+            color: "var(--ink-2)",
+          }}
+        >
+          ⌘K
+        </kbd>
+      </button>
+
+      <div style={{ marginTop: 0 }}>
         <p style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "var(--faint)", fontWeight: 700, padding: "0 14px", marginBottom: 10 }}>
           Workspace
         </p>
@@ -206,7 +267,7 @@ function SidebarBody({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => vo
           title="View profile"
           style={{ display: "flex", alignItems: "center", gap: 11, flex: 1, minWidth: 0, color: "inherit", textDecoration: "none", borderRadius: 12, padding: "2px 4px", margin: "-2px -4px" }}
         >
-          <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={38} fontSize={13} avatarId={profile?.avatar_id} />
+          <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={38} fontSize={13} avatarId={profile?.avatar_id} avatarUrl={profile?.avatar_url} frameId={profile?.frame_id} />
           <span style={{ minWidth: 0, flex: 1 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>

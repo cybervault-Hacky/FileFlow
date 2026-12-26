@@ -24,8 +24,14 @@ export async function PATCH(request: Request) {
   const patch = validateProfilePatch({
     bio: body.bio,
     websiteUrl: body.websiteUrl,
+    githubUrl: body.githubUrl,
+    portfolioUrl: body.portfolioUrl,
+    twitterUrl: body.twitterUrl,
+    linkedinUrl: body.linkedinUrl,
     creatorCategory: body.creatorCategory,
     isProfilePublic: body.isProfilePublic,
+    coverPreset: body.coverPreset,
+    frameId: body.frameId,
   });
   if (typeof patch === "string") {
     return NextResponse.json({ code: "invalid_profile", message: patch }, { status: 400 });

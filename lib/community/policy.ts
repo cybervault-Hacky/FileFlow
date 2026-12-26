@@ -130,15 +130,27 @@ export function validatePostInput(input: PostInput): NormalizedPost | string {
 export interface ProfilePatchInput {
   bio?: unknown;
   websiteUrl?: unknown;
+  githubUrl?: unknown;
+  portfolioUrl?: unknown;
+  twitterUrl?: unknown;
+  linkedinUrl?: unknown;
   creatorCategory?: unknown;
   isProfilePublic?: unknown;
+  coverPreset?: unknown;
+  frameId?: unknown;
 }
 
 export interface NormalizedProfilePatch {
   bio?: string | null;
   website_url?: string | null;
+  github_url?: string | null;
+  portfolio_url?: string | null;
+  twitter_url?: string | null;
+  linkedin_url?: string | null;
   creator_category?: string | null;
   is_profile_public?: boolean;
+  cover_preset?: string | null;
+  frame_id?: string | null;
 }
 
 export function validateProfilePatch(input: ProfilePatchInput): NormalizedProfilePatch | string {
@@ -155,6 +167,26 @@ export function validateProfilePatch(input: ProfilePatchInput): NormalizedProfil
     if (!url.ok) return url.error;
     patch.website_url = url.url;
   }
+  if (input.githubUrl !== undefined) {
+    const url = normalizeHttpUrl(input.githubUrl, "GitHub link", POST_LIMITS.websiteMax);
+    if (!url.ok) return url.error;
+    patch.github_url = url.url;
+  }
+  if (input.portfolioUrl !== undefined) {
+    const url = normalizeHttpUrl(input.portfolioUrl, "Portfolio link", POST_LIMITS.websiteMax);
+    if (!url.ok) return url.error;
+    patch.portfolio_url = url.url;
+  }
+  if (input.twitterUrl !== undefined) {
+    const url = normalizeHttpUrl(input.twitterUrl, "Twitter / X link", POST_LIMITS.websiteMax);
+    if (!url.ok) return url.error;
+    patch.twitter_url = url.url;
+  }
+  if (input.linkedinUrl !== undefined) {
+    const url = normalizeHttpUrl(input.linkedinUrl, "LinkedIn link", POST_LIMITS.websiteMax);
+    if (!url.ok) return url.error;
+    patch.linkedin_url = url.url;
+  }
   if (input.creatorCategory !== undefined) {
     const cat = cleanText(input.creatorCategory);
     if (cat.length > POST_LIMITS.categoryMax) {
@@ -165,6 +197,14 @@ export function validateProfilePatch(input: ProfilePatchInput): NormalizedProfil
   if (input.isProfilePublic !== undefined) {
     if (typeof input.isProfilePublic !== "boolean") return "Profile visibility must be on or off.";
     patch.is_profile_public = input.isProfilePublic;
+  }
+  if (input.coverPreset !== undefined) {
+    const preset = cleanText(input.coverPreset);
+    if (preset) patch.cover_preset = preset;
+  }
+  if (input.frameId !== undefined) {
+    const frame = cleanText(input.frameId);
+    if (frame) patch.frame_id = frame;
   }
   return patch;
 }

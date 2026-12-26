@@ -6,8 +6,12 @@ export interface SocialProfile {
   username: string | null;
   displayName: string | null;
   avatarId: string;
+  avatarUrl?: string | null;
+  frameId?: string | null;
   identityTier: IdentityTier;
   online: boolean;
+  presenceStatus?: "online" | "away" | "busy" | "dnd" | "offline";
+  customStatus?: string | null;
 }
 
 export interface FriendsData {
