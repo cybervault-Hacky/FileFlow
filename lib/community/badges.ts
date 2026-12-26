@@ -103,7 +103,7 @@ export async function resolveUserBadgeIds(
         .eq("author_id", userId)
         .eq("status", "published"),
       admin
-        .from("file_processing_history")
+        .from("file_history")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .eq("status", "completed"),

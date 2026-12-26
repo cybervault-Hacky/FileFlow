@@ -3,9 +3,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { validatePostInput } from "@/lib/community/policy";
 import {
-  loadVisiblePost, POST_COLS, shapePosts, type CommunityPostRow,
+  loadVisiblePost, POST_COLS, shapePosts, getProfile, type CommunityPostRow,
 } from "@/lib/community/server";
 import { normalizeWorkflowConfig } from "../route";
+import { notifyUser } from "@/lib/notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -113,6 +114,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     patch.published_at = null;
   }
 
+  const isDraftToPublished = body.status === "published" && post.status !== "published";
+
   const { data, error } = await admin
     .from("community_posts")
     .update(patch)
@@ -120,6 +123,51 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .select(POST_COLS)
     .single();
   if (error || !data) return NextResponse.json({ code: "post_update_failed" }, { status: 500 });
+
+  if (isDraftToPublished && normalized.visibility === "public") {
+    // Asynchronously notify followers on genuine draft-to-published transition
+    (async () => {
+      try {
+        const { data: followers } = await admin
+          .from("creator_follows")
+          .select("follower_id")
+          .eq("followee_id", user.id)
+          .eq("status", "accepted")
+          .limit(100);
+
+        const { data: blocks } = await admin
+          .from("blocks")
+          .select("blocker_id, blocked_id")
+          .or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`);
+
+        const blockedSet = new Set<string>();
+        for (const b of (blocks ?? []) as Array<{ blocker_id: string; blocked_id: string }>) {
+          blockedSet.add(b.blocker_id === user.id ? b.blocked_id : b.blocker_id);
+        }
+
+        const myProfile = await getProfile(admin, user.id);
+        const myName = myProfile?.display_name?.trim() || myProfile?.username || "A creator you follow";
+
+        for (const f of (followers ?? []) as Array<{ follower_id: string }>) {
+          if (f.follower_id !== user.id && !blockedSet.has(f.follower_id)) {
+            await notifyUser(admin, {
+              userId: f.follower_id,
+              type: "following_post_published",
+              category: "community",
+              title: "New post from a creator you follow",
+              body: `${myName} published: “${normalized.title.slice(0, 80)}”`,
+              link: `/app/community/post/${data.id}`,
+              actorId: user.id,
+              entityId: data.id,
+            });
+          }
+        }
+      } catch {
+        /* non-blocking */
+      }
+    })().catch(() => {});
+  }
+
   const [shaped] = await shapePosts(admin, [data as CommunityPostRow], user.id, {
     includeWorkflowConfig: true,
   });

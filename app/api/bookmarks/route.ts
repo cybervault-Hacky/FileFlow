@@ -158,6 +158,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ code: "invalid_item_type" }, { status: 400 });
   }
 
+  // Before inserting a bookmark with collectionId, verify collection exists and belongs to the authenticated user
+  if (body.collectionId) {
+    const { data: col } = await admin
+      .from("community_collections")
+      .select("id, owner_id")
+      .eq("id", body.collectionId)
+      .maybeSingle();
+
+    if (!col || col.owner_id !== user.id) {
+      return NextResponse.json(
+        { code: "forbidden_collection", message: "You can only add items to your own collections." },
+        { status: 403 }
+      );
+    }
+  }
+
   const payload = {
     user_id: user.id,
     item_type: itemType,

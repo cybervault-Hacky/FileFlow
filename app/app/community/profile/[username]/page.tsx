@@ -28,6 +28,35 @@ export async function generateMetadata({
     };
   }
 
+  const isPrivate = profile.is_profile_public === false;
+  if (isPrivate) {
+    return {
+      title: `@${profile.username} — FileFlow Creator Portfolio`,
+      description: "This creator profile is private.",
+      robots: {
+        index: false,
+        follow: false,
+        nocache: true,
+        googleBot: {
+          index: false,
+          follow: false,
+        },
+      },
+      openGraph: {
+        title: `@${profile.username} — FileFlow`,
+        description: "This creator profile is private.",
+        url: `/app/community/profile/${profile.username}`,
+        siteName: "FileFlow",
+        images: [],
+      },
+      twitter: {
+        card: "summary",
+        title: `@${profile.username} — FileFlow`,
+        description: "This creator profile is private.",
+      },
+    };
+  }
+
   const name = profile.display_name?.trim() || profile.username;
   const bio = profile.bio?.trim() || `Explore public workflows, tools, and community resources by ${name} on FileFlow.`;
 

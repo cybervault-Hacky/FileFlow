@@ -26,6 +26,9 @@ interface CollectionRow {
   title: string;
   description: string | null;
   is_public: boolean;
+  cover_preset?: string | null;
+  cover_url?: string | null;
+  sort_order?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -33,14 +36,14 @@ interface CollectionRow {
 async function loadCollection(admin: SupabaseClient, id: string) {
   const { data } = await admin
     .from("community_collections")
-    .select("id, owner_id, title, description, is_public, created_at, updated_at")
+    .select("id, owner_id, title, description, is_public, cover_preset, cover_url, sort_order, created_at, updated_at")
     .eq("id", id)
     .maybeSingle();
   return data as CollectionRow | null;
 }
 
 /** GET /api/community/collections/:id — owner, or anyone when public.
- *  Items are filtered to posts the viewer may actually see. */
+ *  Items are filtered to posts the viewer may actually see, returned in persisted position order. */
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await authed();
@@ -50,12 +53,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!col || (col.owner_id !== user.id && !col.is_public)) {
     return NextResponse.json({ code: "not_found" }, { status: 404 });
   }
+
+  // Order collection items by persisted custom position order first, then created_at desc
   const { data: itemRows } = await admin
     .from("community_collection_items")
-    .select("post_id")
+    .select("post_id, position")
     .eq("collection_id", id)
+    .order("position", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(50);
+
   const postIds = ((itemRows ?? []) as Array<{ post_id: string }>).map((r) => r.post_id);
   let posts: Awaited<ReturnType<typeof shapePosts>> = [];
   if (postIds.length) {
@@ -78,6 +85,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       title: col.title,
       description: col.description,
       isPublic: col.is_public,
+      coverPreset: col.cover_preset ?? "midnight",
+      coverUrl: col.cover_url ?? null,
       mine: col.owner_id === user.id,
       createdAt: col.created_at,
       updatedAt: col.updated_at,
@@ -86,7 +95,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   });
 }
 
-/** PATCH /api/community/collections/:id — owner-only rename/visibility. */
+/** PATCH /api/community/collections/:id — owner-only rename, description, cover settings, or visibility. */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await authed();
@@ -118,6 +127,28 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     patch.is_public = body.isPublic;
   }
+  if (body.coverPreset !== undefined) {
+    const validPresets = ["midnight", "aurora", "sunset", "slate", "cyber"];
+    const preset = typeof body.coverPreset === "string" ? body.coverPreset.trim().toLowerCase() : "";
+    if (!validPresets.includes(preset)) {
+      return NextResponse.json({ code: "invalid_collection", message: "Invalid cover preset style." }, { status: 400 });
+    }
+    patch.cover_preset = preset;
+  }
+  if (body.coverUrl !== undefined) {
+    if (body.coverUrl === null || body.coverUrl === "") {
+      patch.cover_url = null;
+    } else if (
+      typeof body.coverUrl === "string" &&
+      (body.coverUrl.startsWith("http://") || body.coverUrl.startsWith("https://")) &&
+      body.coverUrl.length <= 500
+    ) {
+      patch.cover_url = body.coverUrl.trim();
+    } else {
+      return NextResponse.json({ code: "invalid_collection", message: "Invalid cover URL." }, { status: 400 });
+    }
+  }
+
   const { error } = await admin.from("community_collections").update(patch).eq("id", id);
   if (error) return NextResponse.json({ code: "collection_failed" }, { status: 500 });
   return NextResponse.json({ ok: true });

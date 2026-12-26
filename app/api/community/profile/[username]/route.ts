@@ -97,9 +97,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   const rows = (postsQuery.data ?? []) as CommunityPostRow[];
   const posts = canView ? await shapePosts(admin, rows, viewer.id) : [];
 
-  const workflowCount = posts.filter((p) => p.type === "workflow").length;
-  const resourceCount = posts.filter((p) => p.type === "resource").length;
-  const discussionCount = posts.filter((p) => p.type !== "workflow" && p.type !== "resource").length;
+  // Calculate accurate total counts for each category across all published visible posts
+  let workflowCount = 0;
+  let resourceCount = 0;
+  let discussionCount = 0;
+
+  if (canView) {
+    const { data: allTypes } = await admin
+      .from("community_posts")
+      .select("type")
+      .eq("author_id", target.id)
+      .eq("status", "published")
+      .in("visibility", visibilitySet);
+
+    for (const t of (allTypes ?? []) as Array<{ type: string }>) {
+      if (t.type === "workflow") workflowCount++;
+      else if (t.type === "resource") resourceCount++;
+      else discussionCount++;
+    }
+  }
 
   // Format public collections with counts
   type ColRow = {

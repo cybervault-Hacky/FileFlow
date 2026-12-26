@@ -110,11 +110,22 @@ export async function POST(request: Request) {
           .eq("status", "accepted")
           .limit(100);
 
+        // Defense-in-depth: query blocks in either direction
+        const { data: blocks } = await admin
+          .from("blocks")
+          .select("blocker_id, blocked_id")
+          .or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`);
+
+        const blockedSet = new Set<string>();
+        for (const b of (blocks ?? []) as Array<{ blocker_id: string; blocked_id: string }>) {
+          blockedSet.add(b.blocker_id === user.id ? b.blocked_id : b.blocker_id);
+        }
+
         const myProfile = await getProfile(admin, user.id);
         const myName = myProfile?.display_name?.trim() || myProfile?.username || "A creator you follow";
 
         for (const f of (followers ?? []) as Array<{ follower_id: string }>) {
-          if (f.follower_id !== user.id) {
+          if (f.follower_id !== user.id && !blockedSet.has(f.follower_id)) {
             await notifyUser(admin, {
               userId: f.follower_id,
               type: "following_post_published",

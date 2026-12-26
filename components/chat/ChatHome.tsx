@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BarChart2, Download, Loader2, Lock, MessageCircle, RefreshCw, X } from "lucide-react";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import { initialsFor } from "@/lib/supabase/profile";
@@ -41,11 +41,15 @@ function ShareRow({
   const canDownload = active || (mine && share.status === "limit_reached");
   const needsPassword = Boolean(share.passwordProtected && !mine);
 
-  useEffect(() => {
-    if (!mine && active) {
+  // Trigger view tracking only when the recipient explicitly interacts (opens, downloads, or focuses password)
+  const viewTrackedRef = useRef(false);
+  const trackView = useCallback(() => {
+    if (!mine && active && !viewTrackedRef.current) {
+      viewTrackedRef.current = true;
       fetch(`/api/shares/${share.id}/view`, { method: "POST", credentials: "same-origin" }).catch(() => {});
     }
   }, [mine, active, share.id]);
+
   const statusLabel =
     share.status === "active"
       ? "Active"
@@ -63,6 +67,7 @@ function ShareRow({
   ].filter(Boolean).join(" · ");
 
   const open = async () => {
+    trackView();
     if (needsPassword && !password) {
       setShareError("Enter the password the sender gave you for this share.");
       return;
@@ -97,6 +102,7 @@ function ShareRow({
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              onFocus={trackView}
               placeholder="Share password"
               aria-label={`Password for ${share.filename}`}
               autoComplete="off"
