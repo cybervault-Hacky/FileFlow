@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { fetchUsageStatus, type UsageStatusInfo } from "@/lib/usage/client";
 import { fetchCreditStatus, type CreditStatusInfo } from "@/lib/credits/client";
 import CheckoutModal from "@/components/payments/CheckoutModal";
+import QrPaymentModal from "@/components/payments/QrPaymentModal";
 import { BILLING_UNAVAILABLE_PATH } from "@/lib/billing";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 
@@ -39,6 +40,7 @@ export default function UsageCard() {
   const [credits, setCredits] = useState<CreditStatusInfo | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [qrPaymentOpen, setQrPaymentOpen] = useState(false);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -182,17 +184,22 @@ export default function UsageCard() {
           )}
 
           {status.plan === "free" && status.identityTier !== "developer" && (
-            /* TEMP-BILLING: paid checkout is not live yet, so the upgrade
-               CTA routes to the creative billing-unavailable page. To
-               relaunch real billing, point this CTA back at opening the
-               checkout modal (it stays mounted below for exactly that). */
-            <Link href={BILLING_UNAVAILABLE_PATH} className="btn btn-blue" style={{ marginTop: 18, padding: "12px 20px", fontSize: 14, display: "inline-flex", alignItems: "center", gap: 8 }}>
+            /* QR-BILLING: Opens the dedicated QR payment modal with instant verification.
+               BILLING_UNAVAILABLE_PATH is retained as fallback configuration. */
+            <button
+              type="button"
+              onClick={() => setQrPaymentOpen(true)}
+              data-fallback-path={BILLING_UNAVAILABLE_PATH}
+              className="btn btn-blue"
+              style={{ marginTop: 18, padding: "12px 20px", fontSize: 14, display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer", border: "none" }}
+            >
               <Sparkles size={16} /> Upgrade to Pro
-            </Link>
+            </button>
           )}
         </div>
       )}
 
+      <QrPaymentModal open={qrPaymentOpen} onClose={() => setQrPaymentOpen(false)} onSuccess={() => void load()} />
       <CheckoutModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} onSuccess={() => void load()} />
     </motion.section>
   );
