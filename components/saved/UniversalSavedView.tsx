@@ -22,14 +22,20 @@ import {
   X,
   AlertCircle,
   FolderPlus,
+  Copy,
+  Share2,
+  Check,
 } from "lucide-react";
 import type { UserBookmarkItem } from "@/app/api/bookmarks/route";
+import { COVER_PRESETS, coverPresetById } from "@/lib/community/covers";
 
 interface Collection {
   id: string;
   title: string;
   description: string | null;
   isPublic: boolean;
+  coverPreset?: string;
+  coverUrl?: string | null;
   itemCount: number;
 }
 
@@ -51,8 +57,13 @@ export default function UniversalSavedView() {
   const [colTitle, setColTitle] = useState("");
   const [colDesc, setColDesc] = useState("");
   const [colPublic, setColPublic] = useState(false);
+  const [colCoverPreset, setColCoverPreset] = useState("midnight");
   const [colBusy, setColBusy] = useState(false);
   const [colError, setColError] = useState<string | null>(null);
+
+  // Duplicate & share state
+  const [dupBusy, setDupBusy] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
 
   // Assign to collection modal state
   const [assigningBookmark, setAssigningBookmark] = useState<UserBookmarkItem | null>(null);
@@ -132,6 +143,7 @@ export default function UniversalSavedView() {
           title: colTitle.trim(),
           description: colDesc.trim() || undefined,
           isPublic: colPublic,
+          coverPreset: colCoverPreset,
         }),
       });
       const data = await res.json();
@@ -141,11 +153,56 @@ export default function UniversalSavedView() {
       setColTitle("");
       setColDesc("");
       setColPublic(false);
+      setColCoverPreset("midnight");
       void loadCollections();
     } catch (err) {
       setColError(err instanceof Error ? err.message : "Could not create collection");
     } finally {
       setColBusy(false);
+    }
+  };
+
+  // Duplicate collection
+  const duplicateCollection = async (collectionId: string) => {
+    setDupBusy(true);
+    try {
+      const res = await fetch(`/api/community/collections/${collectionId}/duplicate`, {
+        method: "POST",
+        credentials: "same-origin",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        await loadCollections();
+        if (data.collection?.id) {
+          setSelectedCollectionId(data.collection.id);
+        }
+      }
+    } catch {
+      /* non-blocking */
+    } finally {
+      setDupBusy(false);
+    }
+  };
+
+  // Share collection link
+  const shareCollection = async (col: Collection) => {
+    const url = `${window.location.origin}/app/saved?collectionId=${col.id}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: `${col.title} | FileFlow Collection`,
+          text: col.description || `Check out ${col.title} on FileFlow`,
+          url,
+        });
+        return;
+      } catch {
+        /* fallback to copy */
+      }
+    }
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(url);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
     }
   };
 
@@ -392,6 +449,94 @@ export default function UniversalSavedView() {
 
         {/* Bookmarks Grid */}
         <div style={{ gridColumn: "1 / -1" }}>
+          {/* Active Collection Header Banner */}
+          {(() => {
+            if (!selectedCollectionId) return null;
+            const activeCol = collections.find((c) => c.id === selectedCollectionId);
+            if (!activeCol) return null;
+            const preset = coverPresetById(activeCol.coverPreset);
+            return (
+              <div
+                style={{
+                  borderRadius: 20,
+                  overflow: "hidden",
+                  border: "1px solid var(--line)",
+                  background: "var(--surface)",
+                  marginBottom: 18,
+                }}
+              >
+                <div
+                  style={{
+                    height: 80,
+                    background: activeCol.coverUrl ? `url(${activeCol.coverUrl}) center/cover no-repeat` : preset.gradient,
+                  }}
+                />
+                <div
+                  style={{
+                    padding: "16px 20px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 14,
+                  }}
+                >
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                      <h2 className="font-display" style={{ fontSize: 19, fontWeight: 720, margin: 0 }}>
+                        {activeCol.title}
+                      </h2>
+                      <span
+                        style={{
+                          fontSize: 11.5,
+                          fontWeight: 650,
+                          padding: "2px 8px",
+                          borderRadius: 6,
+                          background: activeCol.isPublic ? "rgba(5, 150, 105, 0.12)" : "var(--bg-soft)",
+                          color: activeCol.isPublic ? "#059669" : "var(--muted)",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
+                        {activeCol.isPublic ? <Eye size={12} /> : <Lock size={12} />}
+                        {activeCol.isPublic ? "Public" : "Private"}
+                      </span>
+                    </div>
+                    {activeCol.description && (
+                      <p style={{ margin: "4px 0 0", fontSize: 13, color: "var(--muted)", maxWidth: 600 }}>
+                        {activeCol.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <button
+                      type="button"
+                      onClick={() => void duplicateCollection(activeCol.id)}
+                      disabled={dupBusy}
+                      className="btn btn-ghost"
+                      style={{ fontSize: 13, padding: "7px 13px", display: "inline-flex", alignItems: "center", gap: 6 }}
+                    >
+                      <Copy size={14} /> {dupBusy ? "Duplicating…" : "Duplicate"}
+                    </button>
+                    {activeCol.isPublic && (
+                      <button
+                        type="button"
+                        onClick={() => void shareCollection(activeCol)}
+                        className="btn btn-dark"
+                        style={{ fontSize: 13, padding: "7px 14px", display: "inline-flex", alignItems: "center", gap: 6 }}
+                      >
+                        {shareCopied ? <Check size={14} /> : <Share2 size={14} />}
+                        {shareCopied ? "Link Copied!" : "Share"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           {loading && bookmarks.length === 0 ? (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 16 }}>
               {[1, 2, 3, 4, 5, 6].map((i) => (
@@ -685,6 +830,33 @@ export default function UniversalSavedView() {
                     resize: "vertical",
                   }}
                 />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: 13, fontWeight: 650, marginBottom: 8 }}>
+                  Cover Style
+                </label>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(5, 1fr)", gap: 8 }}>
+                  {COVER_PRESETS.map((p) => {
+                    const active = colCoverPreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setColCoverPreset(p.id)}
+                        title={p.label}
+                        style={{
+                          height: 38,
+                          borderRadius: 10,
+                          background: p.gradient,
+                          border: active ? "2.5px solid var(--blue)" : "1px solid rgba(255,255,255,0.2)",
+                          cursor: "pointer",
+                          boxShadow: active ? "0 0 0 2px var(--surface)" : "none",
+                        }}
+                      />
+                    );
+                  })}
+                </div>
               </div>
 
               <label

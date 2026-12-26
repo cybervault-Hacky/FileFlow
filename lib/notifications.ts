@@ -32,6 +32,7 @@ export type NotificationType =
   | "follow_request"
   | "follow_request_accepted"
   | "post_liked"
+  | "following_post_published"
   | "verification_received"
   | "verification_approved"
   | "verification_rejected"

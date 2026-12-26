@@ -69,6 +69,32 @@ export interface ProfileResponse {
   followingCount: number | null;
   publishedCount: number | null;
   resourceCount: number | null;
+  workflowCount: number | null;
+  discussionCount: number | null;
+  reputation: {
+    score: number;
+    level: number;
+    title: string;
+    badge: string;
+    breakdown: {
+      verificationPoints: number;
+      resourcePoints: number;
+      workflowPoints: number;
+      contributionPoints: number;
+      processingPoints: number;
+      badgePoints: number;
+    };
+  } | null;
+  publicCollections: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    isPublic: boolean;
+    coverPreset: string;
+    coverUrl: string | null;
+    itemCount: number;
+    createdAt: string;
+  }>;
   posts: Post[];
 }
 

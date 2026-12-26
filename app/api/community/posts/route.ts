@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import { POST_LIMITS, validatePostInput } from "@/lib/community/policy";
-import { countSince, minutesAgoISO, POST_COLS, shapePosts, type CommunityPostRow } from "@/lib/community/server";
+import { countSince, minutesAgoISO, POST_COLS, shapePosts, getProfile, type CommunityPostRow } from "@/lib/community/server";
 import { validateSavedWorkflow } from "@/lib/workflows/workflow";
+import { notifyUser } from "@/lib/notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -97,6 +98,40 @@ export async function POST(request: Request) {
     .select(POST_COLS)
     .single();
   if (error || !data) return NextResponse.json({ code: "post_failed" }, { status: 500 });
+
+  if (publish && normalized.visibility === "public") {
+    // Asynchronously notify followers; errors swallowed inside notifyUser
+    (async () => {
+      try {
+        const { data: followers } = await admin
+          .from("creator_follows")
+          .select("follower_id")
+          .eq("followee_id", user.id)
+          .eq("status", "accepted")
+          .limit(100);
+
+        const myProfile = await getProfile(admin, user.id);
+        const myName = myProfile?.display_name?.trim() || myProfile?.username || "A creator you follow";
+
+        for (const f of (followers ?? []) as Array<{ follower_id: string }>) {
+          if (f.follower_id !== user.id) {
+            await notifyUser(admin, {
+              userId: f.follower_id,
+              type: "following_post_published",
+              category: "community",
+              title: "New post from a creator you follow",
+              body: `${myName} published: “${normalized.title.slice(0, 80)}”`,
+              link: `/app/community/post/${data.id}`,
+              actorId: user.id,
+              entityId: data.id,
+            });
+          }
+        }
+      } catch {
+        /* non-blocking */
+      }
+    })().catch(() => {});
+  }
 
   const [shaped] = await shapePosts(admin, [data as CommunityPostRow], user.id, {
     includeWorkflowConfig: true,

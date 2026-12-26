@@ -150,6 +150,14 @@ async function issueDownload(request: Request, id: string, isPost: boolean) {
   if (!gate?.allowed) {
     const reason = gate?.reason ?? "not_found";
     const status = reason === "not_found" ? 404 : reason === "revoked" || reason === "expired" ? 410 : 403;
+
+    // Track analytics for expired attempts or download-limit reached events
+    if (reason === "expired") {
+      void admin.from("share_analytics_events").insert({ share_id: id, event_type: "expired_attempt", actor_id: user.id });
+    } else if (reason === "download_limit_reached") {
+      void admin.from("share_analytics_events").insert({ share_id: id, event_type: "limit_reached", actor_id: user.id });
+    }
+
     return NextResponse.json(
       {
         code: reason === "download_limit_reached" ? "download_limit_reached" : reason,
@@ -166,6 +174,10 @@ async function issueDownload(request: Request, id: string, isPost: boolean) {
     .from("shared-files")
     .createSignedUrl(s.storage_path, 60);
   if (signError || !data) return NextResponse.json({ code: "sign_failed" }, { status: 500 });
+
+  // Record successful download event
+  void admin.from("share_analytics_events").insert({ share_id: id, event_type: "download", actor_id: user.id });
+
   return NextResponse.json({
     url: data.signedUrl,
     expiresInSeconds: 60,

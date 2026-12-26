@@ -3,8 +3,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   Ban, CalendarDays, Check, ExternalLink, Flag, Link2, Loader2, Lock,
-  RefreshCw, Settings, Share2, UserCheck, UserPlus, Users,
+  RefreshCw, Settings, Share2, UserCheck, UserPlus, Users, QrCode, Sparkles, Folder, Zap, FileText,
 } from "lucide-react";
+import ProfileQrModal from "@/components/social/ProfileQrModal";
 import { blockUser } from "@/lib/social/client";
 import {
   fetchCreatorProfile, fetchFollows, fetchPendingFollowRequests, followCreator,
@@ -48,6 +49,8 @@ export default function ProfileView({ username }: { username: string }) {
   const [reportReason, setReportReason] = useState("");
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<"posts" | "workflows" | "resources" | "collections">("posts");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -142,9 +145,27 @@ export default function ProfileView({ username }: { username: string }) {
           <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap", marginTop: -42 }}>
             <CreatorAvatar displayName={c.displayName} username={c.username} avatarUrl={c.avatarUrl} frameId={c.frameId} size={72} />
             <div style={{ flex: "1 1 240px", minWidth: 0, paddingTop: 38 }}>
-              <h1 className="font-display" style={{ margin: 0, fontSize: 24, fontWeight: 720, letterSpacing: "-0.02em", display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap" }}>
+              <h1 className="font-display" style={{ margin: 0, fontSize: 24, fontWeight: 720, letterSpacing: "-0.02em", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 {name}
                 {c.verifiedCreator && <VerifiedBadge size={20} />}
+                {data.reputation && (
+                  <span
+                    title={`Reputation: ${data.reputation.score} points (${data.reputation.title})`}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      padding: "3px 9px",
+                      borderRadius: 999,
+                      background: "rgba(36, 91, 255, 0.1)",
+                      color: "var(--blue)",
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <Sparkles size={12} /> Level {data.reputation.level} · {data.reputation.score} Rep
+                  </span>
+                )}
               </h1>
               <p style={{ margin: "2px 0 0", fontSize: 13.5, color: "var(--muted)" }}>@{c.username}</p>
 
@@ -173,9 +194,19 @@ export default function ProfileView({ username }: { username: string }) {
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {data.mine ? (
-              <Link href="/app/community/settings" className="btn btn-dark" style={{ padding: "9px 15px", fontSize: 13, textDecoration: "none" }}>
-                <Settings size={14} /> Edit profile
-              </Link>
+              <>
+                <Link href="/app/community/settings" className="btn btn-dark" style={{ padding: "9px 15px", fontSize: 13, textDecoration: "none" }}>
+                  <Settings size={14} /> Edit profile
+                </Link>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: "9px 13px", fontSize: 13 }}
+                  onClick={() => setQrOpen(true)}
+                >
+                  <QrCode size={14} /> Share &amp; QR
+                </button>
+              </>
             ) : data.reason === "blocked" ? null : (
               <>
                 {data.followStatus ? (
@@ -214,17 +245,9 @@ export default function ProfileView({ username }: { username: string }) {
                   type="button"
                   className="btn btn-ghost"
                   style={{ padding: "9px 13px", fontSize: 13 }}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(`${window.location.origin}/app/community/profile/${c.username}`);
-                      setCopied(true);
-                      window.setTimeout(() => setCopied(false), 2000);
-                    } catch {
-                      setNotice("Copy failed — the profile URL is in your address bar.");
-                    }
-                  }}
+                  onClick={() => setQrOpen(true)}
                 >
-                  {copied ? <Check size={14} /> : <Share2 size={14} />} {copied ? "Copied" : "Share"}
+                  <QrCode size={14} /> Share &amp; QR
                 </button>
               </>
             )}
@@ -401,27 +424,177 @@ export default function ProfileView({ username }: { username: string }) {
       )}
 
       {data.reason !== "blocked" && (
-        <section aria-label="Posts" style={{ display: "grid", gap: 12 }}>
-          <h2 className="font-display" style={{ margin: 0, fontSize: 18, fontWeight: 690 }}>
-            {data.mine ? "Your posts" : "Posts"}
-          </h2>
-          {data.posts.length === 0 ? (
-            <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
-              {data.restricted
-                ? "Posts are hidden while this profile is private."
-                : data.mine
-                  ? "No published posts yet — share a workflow, resource, or tip from the Community feed."
-                  : "No visible posts yet."}
-            </p>
+        <section aria-label="Creator Portfolio Content" style={{ display: "grid", gap: 16 }}>
+          {/* Tabs: All Posts, Workflows, Resources, Collections */}
+          <div style={{ display: "flex", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 10, overflowX: "auto" }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab("posts")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 14px",
+                borderRadius: 999,
+                fontSize: 13.5,
+                fontWeight: activeTab === "posts" ? 700 : 550,
+                background: activeTab === "posts" ? "var(--ink)" : "transparent",
+                color: activeTab === "posts" ? "var(--surface)" : "var(--ink-2)",
+                border: "none",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              All Posts ({data.publishedCount ?? data.posts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("workflows")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 14px",
+                borderRadius: 999,
+                fontSize: 13.5,
+                fontWeight: activeTab === "workflows" ? 700 : 550,
+                background: activeTab === "workflows" ? "var(--ink)" : "transparent",
+                color: activeTab === "workflows" ? "var(--surface)" : "var(--ink-2)",
+                border: "none",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Zap size={14} /> Workflows ({data.workflowCount ?? data.posts.filter((p) => p.type === "workflow").length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("resources")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 14px",
+                borderRadius: 999,
+                fontSize: 13.5,
+                fontWeight: activeTab === "resources" ? 700 : 550,
+                background: activeTab === "resources" ? "var(--ink)" : "transparent",
+                color: activeTab === "resources" ? "var(--surface)" : "var(--ink-2)",
+                border: "none",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <FileText size={14} /> Resources ({data.resourceCount ?? data.posts.filter((p) => p.type === "resource").length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("collections")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "6px 14px",
+                borderRadius: 999,
+                fontSize: 13.5,
+                fontWeight: activeTab === "collections" ? 700 : 550,
+                background: activeTab === "collections" ? "var(--ink)" : "transparent",
+                color: activeTab === "collections" ? "var(--surface)" : "var(--ink-2)",
+                border: "none",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              <Folder size={14} /> Collections ({data.publicCollections?.length ?? 0})
+            </button>
+          </div>
+
+          {/* Tab Content */}
+          {activeTab === "collections" ? (
+            data.publicCollections && data.publicCollections.length > 0 ? (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 14 }}>
+                {data.publicCollections.map((col) => {
+                  const preset = coverPresetById(col.coverPreset);
+                  return (
+                    <div
+                      key={col.id}
+                      style={{
+                        borderRadius: 16,
+                        overflow: "hidden",
+                        background: "var(--surface)",
+                        border: "1px solid var(--line)",
+                        display: "flex",
+                        flexDirection: "column",
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: 64,
+                          background: col.coverUrl ? `url(${col.coverUrl}) center/cover no-repeat` : preset.gradient,
+                        }}
+                      />
+                      <div style={{ padding: "14px 16px", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+                        <div>
+                          <h3 style={{ margin: 0, fontSize: 15, fontWeight: 680, color: "var(--ink)" }}>{col.title}</h3>
+                          {col.description && (
+                            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--muted)", lineHeight: 1.45 }}>{col.description}</p>
+                          )}
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 12, paddingTop: 10, borderTop: "1px solid var(--line)" }}>
+                          <span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>{col.itemCount} item{col.itemCount === 1 ? "" : "s"}</span>
+                          <Link href={`/app/saved?collectionId=${col.id}`} style={{ fontSize: 12.5, fontWeight: 680, color: "var(--blue)", textDecoration: "none" }}>
+                            View Collection →
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
+                {data.restricted ? "Collections are hidden while this profile is private." : "No public collections yet."}
+              </p>
+            )
           ) : (
-            data.posts.map((p) => <PostCard key={p.id} post={p} />)
+            (() => {
+              const displayed =
+                activeTab === "workflows"
+                  ? data.posts.filter((p) => p.type === "workflow")
+                  : activeTab === "resources"
+                  ? data.posts.filter((p) => p.type === "resource")
+                  : data.posts;
+
+              if (displayed.length === 0) {
+                return (
+                  <p style={{ margin: 0, fontSize: 14, color: "var(--muted)" }}>
+                    {data.restricted
+                      ? "Posts are hidden while this profile is private."
+                      : data.mine
+                      ? `No published ${activeTab} yet.`
+                      : `No visible ${activeTab} yet.`}
+                  </p>
+                );
+              }
+              return displayed.map((p) => <PostCard key={p.id} post={p} />);
+            })()
           )}
+
           {data.mine && (
-            <p style={{ margin: 0, fontSize: 12.5, color: "var(--faint)", display: "flex", gap: 6, alignItems: "center" }}>
+            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: "var(--faint)", display: "flex", gap: 6, alignItems: "center" }}>
               <Link2 size={13} /> Manage drafts and visibility from each post’s page.
             </p>
           )}
         </section>
+      )}
+
+      {/* QR Profile Sharing Modal */}
+      {qrOpen && c.username && (
+        <ProfileQrModal
+          username={c.username}
+          displayName={c.displayName}
+          onClose={() => setQrOpen(false)}
+        />
       )}
     </main>
   );
