@@ -37,11 +37,19 @@ export async function POST(request: Request) {
 
     const arrayBuffer = await blob.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    const base64Data = buffer.toString("base64");
-    const dataUrl = `data:${blob.type};base64,${base64Data}`;
+    // Persist to static public directory for universal reliable serving
+    try {
+      const fs = await import("node:fs");
+      const path = await import("node:path");
+      const dir = path.join(process.cwd(), "public", "payments");
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, "payment-qr.jpg"), buffer);
+    } catch {
+      /* non-fatal */
+    }
 
     const store = getQrPaymentStore();
-    const updated = await store.updateConfig({ qrImageUrl: dataUrl }, ctx.userId);
+    const updated = await store.updateConfig({ qrImageUrl: "/payments/payment-qr.jpg" }, ctx.userId);
 
     await store.recordAuditLog({
       actorId: ctx.userId,
@@ -58,5 +66,42 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[admin/payments/qr-upload] Error:", err);
     return NextResponse.json({ ok: false, error: "Failed to process image upload." }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  const ctx = await requireControlCenterDeveloper();
+  if (!ctx.ok) return ctx.response;
+
+  try {
+    try {
+      const fs = await import("node:fs");
+      const path = await import("node:path");
+      const filePath = path.join(process.cwd(), "public", "payments", "payment-qr.jpg");
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    } catch {
+      /* non-fatal */
+    }
+
+    const store = getQrPaymentStore();
+    const updated = await store.updateConfig({ qrImageUrl: null }, ctx.userId);
+
+    await store.recordAuditLog({
+      actorId: ctx.userId,
+      actorEmail: ctx.email,
+      action: "payment_qr_config_update",
+      details: { action: "qr_image_removed" },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      qrImageUrl: null,
+      message: "Payment QR code removed successfully.",
+    });
+  } catch (err) {
+    console.error("[admin/payments/qr-upload] DELETE Error:", err);
+    return NextResponse.json({ ok: false, error: "Failed to remove QR code." }, { status: 500 });
   }
 }

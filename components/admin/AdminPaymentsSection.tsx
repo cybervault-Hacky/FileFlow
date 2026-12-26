@@ -189,6 +189,31 @@ export default function AdminPaymentsSection({ currentUserId }: AdminPaymentsSec
     }
   };
 
+  // Handle Remove QR
+  const handleRemoveQr = async () => {
+    if (!confirm("Are you sure you want to remove the payment QR code? Checkout will show the configuration pending message.")) {
+      return;
+    }
+    setUploadLoading(true);
+    setConfigMsg(null);
+    try {
+      const res = await fetch("/api/admin/payments/qr-upload", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "Failed to remove QR code.");
+      }
+      await loadConfig();
+      setConfigMsg({ type: "success", text: "Payment QR code removed. Checkout will display configuration pending message." });
+    } catch (err: any) {
+      setConfigMsg({ type: "error", text: err.message || "Failed to remove QR code." });
+    } finally {
+      setUploadLoading(false);
+    }
+  };
+
   // Handle Verify & Approve
   const handleConfirmVerify = async () => {
     if (!verifyModalOrder) return;
@@ -468,6 +493,29 @@ export default function AdminPaymentsSection({ currentUserId }: AdminPaymentsSec
                 </>
               )}
             </button>
+
+            {qrConfig?.qrImageUrl && (
+              <button
+                type="button"
+                onClick={handleRemoveQr}
+                disabled={uploadLoading}
+                style={{
+                  width: "100%",
+                  marginTop: 8,
+                  padding: "8px 14px",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  borderRadius: 10,
+                  border: "1px solid #fecaca",
+                  background: "#fef2f2",
+                  color: "#b91c1c",
+                  cursor: "pointer",
+                }}
+              >
+                Remove QR Code
+              </button>
+            )}
+
             <p style={{ fontSize: 11.5, color: "var(--muted)", margin: "8px 0 0" }}>
               Accepts PNG, JPEG, or WebP up to 5 MB.
             </p>

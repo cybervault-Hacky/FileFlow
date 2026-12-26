@@ -6,7 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { QrPaymentConfig, QrPaymentOrder, QrPaymentStatus } from "./types";
-import { getMemoryQrConfig, setMemoryQrConfig } from "./config";
+import { getMemoryQrConfig, setMemoryQrConfig, getGlobalConfiguredQrPath } from "./config";
 import type { PaidPlanId, PaymentMode } from "../plans";
 import { PLANS } from "../plans";
 
@@ -225,13 +225,20 @@ export class SupabaseQrPaymentStore implements QrPaymentStore {
         .eq("id", "default")
         .maybeSingle();
 
-      if (error || !data) return getMemoryQrConfig();
+      if (error || !data) {
+        const mem = getMemoryQrConfig();
+        if (mem.qrImageUrl === null) {
+          const staticQr = getGlobalConfiguredQrPath();
+          if (staticQr) return { ...mem, qrImageUrl: staticQr };
+        }
+        return mem;
+      }
 
       return {
         id: data.id,
         isEnabled: data.is_enabled,
         availability: data.availability,
-        qrImageUrl: data.qr_image_url,
+        qrImageUrl: data.qr_image_url || getGlobalConfiguredQrPath(),
         accountDisplayLabel: data.account_display_label,
         paymentInstructions: data.payment_instructions,
         testModeEnabled: data.test_mode_enabled,
@@ -243,7 +250,12 @@ export class SupabaseQrPaymentStore implements QrPaymentStore {
         updatedAt: data.updated_at,
       };
     } catch {
-      return getMemoryQrConfig();
+      const mem = getMemoryQrConfig();
+      if (mem.qrImageUrl === null) {
+        const staticQr = getGlobalConfiguredQrPath();
+        if (staticQr) return { ...mem, qrImageUrl: staticQr };
+      }
+      return mem;
     }
   }
 

@@ -7,12 +7,27 @@
 
 import type { QrPaymentConfig, PublicQrConfig, QrAvailability } from "./types";
 import { PLANS, type PaidPlanId } from "../plans";
+import * as fs from "node:fs";
+import * as path from "node:path";
 
 export const DEFAULT_TEST_PRO_PRICE_INR = 1; // ₹1 Test Price requirement
 export const DEFAULT_LIVE_PRO_PRICE_INR = 699; // Standard Pro monthly INR price
 export const DEFAULT_ACCOUNT_DISPLAY_LABEL = "FileFlow Subscription";
 export const DEFAULT_PAYMENT_INSTRUCTIONS =
   "Scan this QR code using any UPI app (GPay, PhonePe, Paytm, FamPay, etc.). Complete the exact payment and enter the 12-digit UPI reference number / UTR below.";
+export const GLOBAL_QR_STATIC_PATH = "/payments/payment-qr.jpg";
+
+export function getGlobalConfiguredQrPath(): string | null {
+  try {
+    const fullPath = path.join(process.cwd(), "public", "payments", "payment-qr.jpg");
+    if (fs.existsSync(fullPath)) {
+      return GLOBAL_QR_STATIC_PATH;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
 
 export interface ServerQrEnv {
   paymentTestMode?: string;
@@ -115,10 +130,26 @@ export function resolvePublicQrConfig(
       },
       {
         id: "pro_yearly",
-        label: "Pro Yearly",
+        label: isTestMode ? "Pro Yearly (TEST PRICE — ₹10)" : "Pro Yearly",
         amount: isTestMode ? proPrice * 10 : rawConfig.liveProPriceInr * 10,
         currency,
         periodDays: PLANS.pro_yearly.periodDays ?? 365,
+        testPrice: isTestMode,
+      },
+      {
+        id: "team_monthly",
+        label: isTestMode ? "Team Monthly (TEST PRICE — ₹3)" : "Team Monthly",
+        amount: isTestMode ? proPrice * 3 : Math.round(rawConfig.liveProPriceInr * 3),
+        currency,
+        periodDays: PLANS.team_monthly?.periodDays ?? 30,
+        testPrice: isTestMode,
+      },
+      {
+        id: "team_yearly",
+        label: isTestMode ? "Team Yearly (TEST PRICE — ₹30)" : "Team Yearly",
+        amount: isTestMode ? proPrice * 30 : Math.round(rawConfig.liveProPriceInr * 30),
+        currency,
+        periodDays: PLANS.team_yearly?.periodDays ?? 365,
         testPrice: isTestMode,
       },
     ],

@@ -403,7 +403,7 @@ export default function QrPaymentModal({
           {config && config.isEnabled && config.availability === "active" && (
             <div style={{ marginTop: 18 }}>
               {/* Step 1: Plan Selector */}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(config.plans.length, 3)}, 1fr)`, gap: 10 }}>
                 {config.plans.map((p) => {
                   const selected = selectedPlan === p.id;
                   return (
@@ -412,7 +412,7 @@ export default function QrPaymentModal({
                       type="button"
                       onClick={() => handleSelectPlan(p.id)}
                       style={{
-                        padding: "14px 16px",
+                        padding: "12px 14px",
                         borderRadius: 14,
                         border: `2px solid ${selected ? "var(--blue, #245bff)" : "var(--line, #e2e8f0)"}`,
                         background: selected ? "rgba(36, 91, 255, 0.05)" : "transparent",
@@ -422,30 +422,30 @@ export default function QrPaymentModal({
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontSize: 14, fontWeight: 650, color: "var(--ink, #0f172a)" }}>
-                          {p.id === "pro_yearly" ? "Pro Yearly" : "Pro Monthly"}
+                        <span style={{ fontSize: 13.5, fontWeight: 650, color: "var(--ink, #0f172a)" }}>
+                          {p.label.split("(")[0].trim()}
                         </span>
-                        {selected && <Check size={16} style={{ color: "var(--blue, #245bff)" }} />}
+                        {selected && <Check size={15} style={{ color: "var(--blue, #245bff)" }} />}
                       </div>
-                      <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 4 }}>
-                        <span style={{ fontSize: 20, fontWeight: 800, color: "var(--ink, #0f172a)" }}>
+                      <div style={{ marginTop: 4, display: "flex", alignItems: "baseline", gap: 4 }}>
+                        <span style={{ fontSize: 18, fontWeight: 800, color: "var(--ink, #0f172a)" }}>
                           ₹{p.amount}
                         </span>
-                        <span style={{ fontSize: 12, color: "var(--muted, #64748b)" }}>
-                          /{p.periodDays === 365 ? "year" : "month"}
+                        <span style={{ fontSize: 11.5, color: "var(--muted, #64748b)" }}>
+                          /{p.periodDays === 365 ? "year" : "mo"}
                         </span>
                       </div>
                       {p.testPrice && (
                         <div
                           style={{
-                            marginTop: 4,
-                            fontSize: 11,
+                            marginTop: 3,
+                            fontSize: 10.5,
                             fontWeight: 700,
                             color: "#b45309",
                             textTransform: "uppercase",
                           }}
                         >
-                          TEST PRICE — ₹1
+                          TEST PRICE
                         </div>
                       )}
                     </button>
@@ -543,8 +543,14 @@ export default function QrPaymentModal({
                       textAlign: "center",
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted, #64748b)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 6 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted, #64748b)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 4 }}>
                       {config.accountDisplayLabel || "FileFlow Subscription"}
+                    </div>
+
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "3px 10px", borderRadius: 999, background: "rgba(36, 91, 255, 0.08)", color: "var(--blue, #245bff)", fontSize: 12, fontWeight: 700, marginBottom: 10 }}>
+                      <span>{currentPlanDef?.label.split("(")[0].trim()}</span>
+                      <span>·</span>
+                      <span>Common UPI QR for all plans</span>
                     </div>
 
                     <div style={{ fontSize: 26, fontWeight: 800, color: "var(--ink, #0f172a)", marginBottom: 14 }}>

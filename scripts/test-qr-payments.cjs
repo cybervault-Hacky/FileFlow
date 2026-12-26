@@ -409,6 +409,38 @@ async function runTests() {
     assert.ok(mig.includes("payment_verify") && mig.includes("payment_reject"));
   });
 
+  // 19. One Common QR Code for All Payment Plans
+  await check("19. Global common QR configuration is shared across all plans with plan-specific amounts", async () => {
+    resetMemoryQrConfig();
+    const store = new MemoryQrPaymentStore();
+    await store.updateConfig({ qrImageUrl: "/payments/payment-qr.jpg" });
+    const cfg = await store.getConfig();
+    const pub = resolvePublicQrConfig(cfg, { paymentTestMode: "true" });
+
+    assert.strictEqual(pub.configured, true, "QR is configured");
+    assert.strictEqual(pub.qrImageUrl, "/payments/payment-qr.jpg", "common QR image url");
+
+    // All plans must be represented and share the same QR
+    const planIds = pub.plans.map((p) => p.id);
+    assert.ok(planIds.includes("pro_monthly"), "includes pro_monthly");
+    assert.ok(planIds.includes("pro_yearly"), "includes pro_yearly");
+    assert.ok(planIds.includes("team_monthly"), "includes team_monthly");
+
+    const service = new QrPaymentService(store);
+    const orderMonthly = (await service.createOrder({ userId: "u19a", plan: "pro_monthly" })).order;
+    const orderYearly = (await service.createOrder({ userId: "u19b", plan: "pro_yearly" })).order;
+    const orderTeam = (await service.createOrder({ userId: "u19c", plan: "team_monthly" })).order;
+
+    assert.strictEqual(orderMonthly.amount, 1, "test pro_monthly is ₹1");
+    assert.strictEqual(orderYearly.amount, 10, "test pro_yearly is ₹10");
+    assert.strictEqual(orderTeam.amount, 3, "test team_monthly is ₹3");
+    assert.strictEqual(orderMonthly.paymentMethod, "upi_qr");
+    assert.strictEqual(orderTeam.paymentMethod, "upi_qr");
+
+    // File exists on disk
+    assert.ok(exists("public/payments/payment-qr.jpg"), "static payment QR image exists in public/payments/");
+  });
+
   console.log(`\nAll ${passed} QR payment test checks passed successfully!\n`);
 }
 
