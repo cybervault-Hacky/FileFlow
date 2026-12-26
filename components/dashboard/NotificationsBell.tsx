@@ -2,6 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
+import MembershipAvatar from "@/components/membership/MembershipAvatar";
+import { initialsFor } from "@/lib/supabase/profile";
+import type { IdentityTier } from "@/lib/membership/tiers";
 
 interface NotificationItem {
   id: string;
@@ -11,6 +14,13 @@ interface NotificationItem {
   link: string | null;
   is_read: boolean;
   created_at: string;
+  actor?: {
+    id: string;
+    displayName: string | null;
+    avatarId: string | null;
+    avatarUrl: string | null;
+    identityTier: IdentityTier;
+  } | null;
 }
 
 /**
@@ -107,12 +117,26 @@ export default function NotificationsBell() {
           {items.length ? items.map((n) => (
             <button
               key={n.id} onClick={() => go(n)}
-              style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", borderRadius: 12, background: n.is_read ? "transparent" : "var(--bg)", border: 0, cursor: "pointer", color: "inherit" }}
+              style={{ display: "flex", gap: 10, width: "100%", textAlign: "left", padding: "9px 10px", borderRadius: 12, background: n.is_read ? "transparent" : "var(--bg)", border: 0, cursor: "pointer", color: "inherit", alignItems: "flex-start" }}
             >
-              <span style={{ display: "block", fontSize: 13, fontWeight: 650 }}>{n.title}</span>
-              {n.body && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.45 }}>{n.body}</span>}
-              <span style={{ display: "block", fontSize: 11, color: "var(--faint)", marginTop: 3 }}>
-                {new Date(n.created_at).toLocaleDateString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+              {n.actor && (
+                <span style={{ flexShrink: 0, marginTop: 2 }}>
+                  <MembershipAvatar
+                    tier={n.actor.identityTier ?? "free"}
+                    initials={initialsFor(n.actor.displayName ?? n.title)}
+                    size={28}
+                    fontSize={10}
+                    avatarId={n.actor.avatarId}
+                    avatarUrl={n.actor.avatarUrl}
+                  />
+                </span>
+              )}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 13, fontWeight: 650 }}>{n.title}</span>
+                {n.body && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.45 }}>{n.body}</span>}
+                <span style={{ display: "block", fontSize: 11, color: "var(--faint)", marginTop: 3 }}>
+                  {new Date(n.created_at).toLocaleDateString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                </span>
               </span>
             </button>
           )) : (

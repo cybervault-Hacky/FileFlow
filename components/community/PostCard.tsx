@@ -101,7 +101,7 @@ export default function PostCard({ post }: { post: Post }) {
     >
       <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
         <Link href={profileHref} aria-label={`View ${name}’s profile`} style={{ display: "inline-flex", flexShrink: 0 }}>
-          <CreatorAvatar displayName={post.author.displayName} username={post.author.username} size={36} />
+          <CreatorAvatar displayName={post.author.displayName} username={post.author.username} avatarUrl={post.author.avatarUrl} size={36} />
         </Link>
         <span style={{ minWidth: 0, flex: 1 }}>
           <Link href={profileHref} style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 14, fontWeight: 700, color: "var(--ink)", textDecoration: "none", maxWidth: "100%" }}>

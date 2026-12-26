@@ -32,7 +32,7 @@ function PersonRow({
   return (
     <li style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", flexWrap: "wrap" }}>
       <span style={{ position: "relative", flexShrink: 0 }}>
-        <MembershipAvatar tier={person.identityTier} initials={initialsFor(name)} size={40} fontSize={13} avatarId={person.avatarId} />
+        <MembershipAvatar tier={person.identityTier} initials={initialsFor(name)} size={40} fontSize={13} avatarId={person.avatarId} avatarUrl={person.avatarUrl} />
         {person.online && (
           <span aria-label="Online now" title="Online now" style={{ position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: "#12b76a", border: "2px solid var(--surface)" }} />
         )}

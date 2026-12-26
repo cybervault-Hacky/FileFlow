@@ -15,6 +15,7 @@ export interface CommunityProfileRow {
   username: string | null;
   display_name: string | null;
   avatar_id: string | null;
+  avatar_url: string | null;
   bio: string | null;
   website_url: string | null;
   creator_category: string | null;
@@ -23,7 +24,7 @@ export interface CommunityProfileRow {
 }
 
 const PROFILE_COLS =
-  "id, username, display_name, avatar_id, bio, website_url, creator_category, is_profile_public, created_at";
+  "id, username, display_name, avatar_id, avatar_url, bio, website_url, creator_category, is_profile_public, created_at";
 
 export async function getProfile(admin: SupabaseClient, userId: string): Promise<CommunityProfileRow | null> {
   const { data } = await admin.from("profiles").select(PROFILE_COLS).eq("id", userId).maybeSingle();
@@ -109,6 +110,7 @@ export interface ShapedCreator {
   username: string | null;
   displayName: string | null;
   avatarId: string | null;
+  avatarUrl: string | null;
   bio: string | null;
   websiteUrl: string | null;
   creatorCategory: string | null;
@@ -123,6 +125,7 @@ export function shapeCreator(row: CommunityProfileRow, verified: boolean): Shape
     username: row.username,
     displayName: row.display_name,
     avatarId: row.avatar_id,
+    avatarUrl: row.avatar_url ?? null,
     bio: row.bio,
     websiteUrl: row.website_url,
     creatorCategory: row.creator_category,

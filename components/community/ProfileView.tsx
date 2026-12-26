@@ -19,7 +19,7 @@ function CreatorRow({ creator }: { creator: Creator }) {
   const name = creator.displayName?.trim() || creator.username || "Creator";
   return (
     <Link href={`/app/community/profile/${creator.username}`} style={{ display: "flex", gap: 10, alignItems: "center", padding: "9px 0", textDecoration: "none", color: "inherit" }}>
-      <CreatorAvatar displayName={creator.displayName} username={creator.username} size={34} />
+      <CreatorAvatar displayName={creator.displayName} username={creator.username} avatarUrl={creator.avatarUrl} size={34} />
       <span style={{ minWidth: 0 }}>
         <span style={{ display: "inline-flex", gap: 5, alignItems: "center", fontSize: 14, fontWeight: 680 }}>
           <span style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
@@ -125,7 +125,7 @@ export default function ProfileView({ username }: { username: string }) {
     <main style={{ padding: "clamp(22px,3.5vw,44px)", maxWidth: 860, marginInline: "auto", display: "grid", gap: 16 }}>
       <section style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: "20px 22px", display: "grid", gap: 12 }}>
         <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <CreatorAvatar displayName={c.displayName} username={c.username} size={64} />
+          <CreatorAvatar displayName={c.displayName} username={c.username} avatarUrl={c.avatarUrl} size={64} />
           <div style={{ flex: "1 1 240px", minWidth: 0 }}>
             <h1 className="font-display" style={{ margin: 0, fontSize: 24, fontWeight: 720, letterSpacing: "-0.02em", display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap" }}>
               {name}
@@ -328,7 +328,7 @@ export default function ProfileView({ username }: { username: string }) {
             const rn = r.creator.displayName?.trim() || r.creator.username || "Creator";
             return (
               <div key={r.followId} style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0", flexWrap: "wrap" }}>
-                <CreatorAvatar displayName={r.creator.displayName} username={r.creator.username} size={34} />
+                <CreatorAvatar displayName={r.creator.displayName} username={r.creator.username} avatarUrl={r.creator.avatarUrl} size={34} />
                 <span style={{ flex: 1, minWidth: 140 }}>
                   <Link href={`/app/community/profile/${r.creator.username}`} style={{ fontSize: 14, fontWeight: 680, color: "var(--ink)", textDecoration: "none", display: "inline-flex", gap: 5, alignItems: "center" }}>
                     {rn} {r.creator.verifiedCreator && <VerifiedBadge size={14} />}

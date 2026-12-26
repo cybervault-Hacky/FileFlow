@@ -5,6 +5,7 @@ export interface Profile {
   username?: string | null;
   referral_code?: string | null;
   avatar_id?: string | null;
+  avatar_url?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -6,6 +6,7 @@ export interface SocialProfile {
   username: string | null;
   displayName: string | null;
   avatarId: string;
+  avatarUrl?: string | null;
   identityTier: IdentityTier;
   online: boolean;
 }

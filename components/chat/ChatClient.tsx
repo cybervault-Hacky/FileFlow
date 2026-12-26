@@ -405,7 +405,7 @@ export function ChatThread({
               <ArrowLeft size={19} />
             </Link>
             <span style={{ position: "relative", flexShrink: 0 }}>
-              <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={44} fontSize={14} avatarId={peer?.avatarId} />
+              <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={44} fontSize={14} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} />
               {peer?.online && <span className="ffchat-dot" aria-hidden="true" />}
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
@@ -503,7 +503,7 @@ export function ChatThread({
                     {!mine && (
                       <span style={{ width: 28, flexShrink: 0 }} aria-hidden={isGroupEnd ? undefined : "true"}>
                         {isGroupEnd && (
-                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={28} fontSize={10} avatarId={peer?.avatarId} />
+                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={28} fontSize={10} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} />
                         )}
                       </span>
                     )}

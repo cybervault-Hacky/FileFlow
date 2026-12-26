@@ -9,6 +9,7 @@ export interface Creator {
   username: string | null;
   displayName: string | null;
   avatarId: string | null;
+  avatarUrl?: string | null;
   bio: string | null;
   websiteUrl: string | null;
   creatorCategory: string | null;

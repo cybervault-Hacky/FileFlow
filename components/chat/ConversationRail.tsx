@@ -143,7 +143,7 @@ export default function ConversationRail({
                 aria-label={unread ? `${name}, ${c.unread} unread message${c.unread === 1 ? "" : "s"}` : name}
               >
                 <span style={{ position: "relative", flexShrink: 0 }}>
-                  <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(name)} size={44} fontSize={14} avatarId={peer?.avatarId} />
+                  <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(name)} size={44} fontSize={14} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} />
                   {peer?.online && <span className="ffchat-dot" aria-hidden="true" />}
                 </span>
                 <span style={{ flex: 1, minWidth: 0 }}>

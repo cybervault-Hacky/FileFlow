@@ -30,6 +30,7 @@ export interface PublicProfile {
   username: string | null;
   displayName: string | null;
   avatarId: string;
+  avatarUrl: string | null;
   identityTier: IdentityTier;
   online: boolean;
 }
@@ -44,7 +45,7 @@ export async function publicProfiles(
   const onlineCutoff = new Date(Date.now() - 2 * 60 * 1000).toISOString();
 
   const [{ data: profiles }, { data: entitlements }, { data: presence }, { data: grants }] = await Promise.all([
-    admin.from("profiles").select("id, username, display_name, avatar_id").in("id", userIds),
+    admin.from("profiles").select("id, username, display_name, avatar_id, avatar_url").in("id", userIds),
     admin.from("plan_entitlements").select("user_id, plan, status, current_period_end").in("user_id", userIds),
     admin.from("user_presence").select("user_id, last_seen_at").in("user_id", userIds),
     admin.from("admin_membership_grants").select("user_id, tier, expires_at").in("user_id", userIds).is("revoked_at", null),
@@ -78,6 +79,7 @@ export async function publicProfiles(
       username: (p.username as string | null) ?? null,
       displayName: (p.display_name as string | null) ?? null,
       avatarId: (p.avatar_id as string | null) ?? "free-default",
+      avatarUrl: (p.avatar_url as string | null) ?? null,
       identityTier: tierByUser.get(id) ?? "free",
       online: onlineByUser.has(id),
     });

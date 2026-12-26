@@ -23,6 +23,7 @@ export default function MembershipAvatar({
   fontSize = 13,
   style,
   avatarId,
+  avatarUrl,
 }: {
   tier: IdentityTier;
   initials: string;
@@ -30,6 +31,7 @@ export default function MembershipAvatar({
   fontSize?: number;
   style?: CSSProperties;
   avatarId?: string | null;
+  avatarUrl?: string | null;
 }) {
   const def = resolveAvatar(avatarId, tier);
   const coreStyle: CSSProperties = {
@@ -43,14 +45,35 @@ export default function MembershipAvatar({
     justifyContent: "center",
     fontSize,
     fontWeight: 700,
+    overflow: "hidden",
+    position: "relative",
   };
 
   const core = (
     <>
-      {def.pattern !== "plain" && (
-        <span aria-hidden className={`av-pattern avp-${def.pattern}`} />
+      {avatarUrl ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            borderRadius: 999,
+            display: "block",
+          }}
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      ) : (
+        <>
+          {def.pattern !== "plain" && (
+            <span aria-hidden className={`av-pattern avp-${def.pattern}`} />
+          )}
+          <span className="av-label">{initials}</span>
+        </>
       )}
-      <span className="av-label">{initials}</span>
     </>
   );
 

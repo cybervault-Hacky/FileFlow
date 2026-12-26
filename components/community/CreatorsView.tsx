@@ -118,7 +118,7 @@ export default function CreatorsView() {
               <article key={c.id} style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 16, padding: "16px 18px", display: "grid", gap: 8, alignContent: "start" }}>
                 <div style={{ display: "flex", gap: 10, alignItems: "center", minWidth: 0 }}>
                   <Link href={`/app/community/profile/${c.username}`} aria-label={`View ${name}’s profile`} style={{ display: "inline-flex" }}>
-                    <CreatorAvatar displayName={c.displayName} username={c.username} size={40} />
+                    <CreatorAvatar displayName={c.displayName} username={c.username} avatarUrl={c.avatarUrl} size={40} />
                   </Link>
                   <span style={{ minWidth: 0, flex: 1 }}>
                     <Link href={`/app/community/profile/${c.username}`} style={{ display: "inline-flex", gap: 5, alignItems: "center", fontSize: 14.5, fontWeight: 700, color: "var(--ink)", textDecoration: "none", maxWidth: "100%" }}>
