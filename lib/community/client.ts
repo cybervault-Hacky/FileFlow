@@ -9,12 +9,21 @@ export interface Creator {
   username: string | null;
   displayName: string | null;
   avatarId: string | null;
+  avatarUrl?: string | null;
+  frameId?: string | null;
   bio: string | null;
   websiteUrl: string | null;
+  githubUrl?: string | null;
+  portfolioUrl?: string | null;
+  twitterUrl?: string | null;
+  linkedinUrl?: string | null;
+  coverUrl?: string | null;
+  coverPreset?: string | null;
   creatorCategory: string | null;
   isProfilePublic: boolean;
   verifiedCreator: boolean;
   joinedAt: string | null;
+  badges?: string[];
 }
 
 export interface Post {
@@ -60,6 +69,32 @@ export interface ProfileResponse {
   followingCount: number | null;
   publishedCount: number | null;
   resourceCount: number | null;
+  workflowCount: number | null;
+  discussionCount: number | null;
+  reputation: {
+    score: number;
+    level: number;
+    title: string;
+    badge: string;
+    breakdown: {
+      verificationPoints: number;
+      resourcePoints: number;
+      workflowPoints: number;
+      contributionPoints: number;
+      processingPoints: number;
+      badgePoints: number;
+    };
+  } | null;
+  publicCollections: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    isPublic: boolean;
+    coverPreset: string;
+    coverUrl: string | null;
+    itemCount: number;
+    createdAt: string;
+  }>;
   posts: Post[];
 }
 

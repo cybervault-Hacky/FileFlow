@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Download, Loader2, Lock, MessageCircle, RefreshCw, X } from "lucide-react";
+import { BarChart2, Download, Loader2, Lock, MessageCircle, RefreshCw, X } from "lucide-react";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import { initialsFor } from "@/lib/supabase/profile";
 import {
@@ -9,6 +9,7 @@ import {
   type ShareSummary,
 } from "@/lib/social/chatClient";
 import ConversationRail from "./ConversationRail";
+import ShareAnalyticsModal from "@/components/shares/ShareAnalyticsModal";
 
 function DateLabel(iso: string): string {
   try {
@@ -18,7 +19,17 @@ function DateLabel(iso: string): string {
   }
 }
 
-function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boolean; onRevoked: () => void }) {
+function ShareRow({
+  share,
+  mine,
+  onRevoked,
+  onOpenAnalytics,
+}: {
+  share: ShareSummary;
+  mine: boolean;
+  onRevoked: () => void;
+  onOpenAnalytics?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [password, setPassword] = useState("");
   const [shareError, setShareError] = useState<string | null>(null);
@@ -29,6 +40,12 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
   // allows it, consumes nothing); recipients may not.
   const canDownload = active || (mine && share.status === "limit_reached");
   const needsPassword = Boolean(share.passwordProtected && !mine);
+
+  useEffect(() => {
+    if (!mine && active) {
+      fetch(`/api/shares/${share.id}/view`, { method: "POST", credentials: "same-origin" }).catch(() => {});
+    }
+  }, [mine, active, share.id]);
   const statusLabel =
     share.status === "active"
       ? "Active"
@@ -64,7 +81,7 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
 
   return (
     <li className="ffchat-share-row">
-      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={40} fontSize={13} avatarId={other?.avatarId} />
+      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={40} fontSize={13} avatarId={other?.avatarId} avatarUrl={other?.avatarUrl} frameId={other?.frameId} />
       <span style={{ flex: 1, minWidth: 180 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 650 }}>
           {share.filename}
@@ -97,6 +114,17 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
             {busy ? <Loader2 size={14} className="ffchat-spin" /> : <Download size={14} />} Download
           </button>
         )}
+        {mine && onOpenAnalytics && (
+          <button
+            type="button"
+            onClick={onOpenAnalytics}
+            className="btn btn-ghost"
+            style={{ padding: "8px 12px", fontSize: 12.5 }}
+            title="View share analytics"
+          >
+            <BarChart2 size={14} /> Analytics
+          </button>
+        )}
         {mine && canDownload && (
           <button
             type="button"
@@ -117,6 +145,7 @@ export default function ChatHome() {
   const [conversations, setConversations] = useState<Awaited<ReturnType<typeof fetchConversations>> | null>(null);
   const [shares, setShares] = useState<{ sent: ShareSummary[]; received: ShareSummary[] } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [analyticsShareId, setAnalyticsShareId] = useState<string | null | false>(false);
 
   const load = useCallback(async () => {
     const [convs, sh] = await Promise.all([fetchConversations(), fetchShares()]);
@@ -179,7 +208,19 @@ export default function ChatHome() {
               )}
 
               <div className="ffchat-card">
-                <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700 }}>Shared files</h2>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <h2 className="font-display" style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Shared files</h2>
+                  {shares?.sent && shares.sent.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setAnalyticsShareId(null)}
+                      className="btn btn-ghost"
+                      style={{ fontSize: 12.5, padding: "5px 12px", display: "inline-flex", alignItems: "center", gap: 6 }}
+                    >
+                      <BarChart2 size={13} /> Share Analytics
+                    </button>
+                  )}
+                </div>
                 <p style={{ marginTop: 6, fontSize: 13, color: "var(--muted)", lineHeight: 1.6 }}>
                   Shared files are private stored copies. Downloads use short-lived links; revoking deletes the stored copy.
                 </p>
@@ -197,7 +238,15 @@ export default function ChatHome() {
                       <>
                         <h3 style={{ marginTop: 18, fontSize: 14.5, fontWeight: 680 }}>Sent</h3>
                         <ul style={{ listStyle: "none", padding: 0, marginTop: 10, display: "grid", gap: 10 }}>
-                          {shares.sent.map((s) => <ShareRow key={s.id} share={s} mine={true} onRevoked={() => void load()} />)}
+                          {shares.sent.map((s) => (
+                            <ShareRow
+                              key={s.id}
+                              share={s}
+                              mine={true}
+                              onRevoked={() => void load()}
+                              onOpenAnalytics={() => setAnalyticsShareId(s.id)}
+                            />
+                          ))}
                         </ul>
                       </>
                     )}
@@ -210,6 +259,13 @@ export default function ChatHome() {
           )}
         </section>
       </div>
+
+      {analyticsShareId !== false && (
+        <ShareAnalyticsModal
+          initialShareId={analyticsShareId}
+          onClose={() => setAnalyticsShareId(false)}
+        />
+      )}
     </main>
   );
 }

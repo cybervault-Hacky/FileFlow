@@ -49,6 +49,35 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   return NextResponse.json({ ok: true });
 }
 
+/** PUT /api/community/collections/:id/items {itemIds: string[]} — reorder collection items */
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const ctx = await authed();
+  if ("error" in ctx) return ctx.error;
+  const { user, admin } = ctx;
+  if (!(await ownedCollection(admin, id, user.id))) {
+    return NextResponse.json({ code: "not_found" }, { status: 404 });
+  }
+
+  const body = (await request.json().catch(() => null)) as { itemIds?: unknown } | null;
+  const itemIds = Array.isArray(body?.itemIds) ? (body.itemIds as string[]) : [];
+  if (!itemIds.length) return NextResponse.json({ code: "invalid_request" }, { status: 400 });
+
+  // Update positions for each item sequentially
+  await Promise.all(
+    itemIds.map((postId, index) =>
+      admin
+        .from("community_collection_items")
+        .update({ position: index })
+        .eq("collection_id", id)
+        .eq("post_id", postId)
+    )
+  );
+
+  await admin.from("community_collections").update({ updated_at: new Date().toISOString() }).eq("id", id);
+  return NextResponse.json({ ok: true });
+}
+
 /** DELETE /api/community/collections/:id/items {postId} */
 export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

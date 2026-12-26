@@ -2,6 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell } from "lucide-react";
+import MembershipAvatar from "@/components/membership/MembershipAvatar";
+import { initialsFor } from "@/lib/supabase/profile";
+import type { IdentityTier } from "@/lib/membership/tiers";
 
 interface NotificationItem {
   id: string;
@@ -11,6 +14,14 @@ interface NotificationItem {
   link: string | null;
   is_read: boolean;
   created_at: string;
+  actor?: {
+    id: string;
+    displayName: string | null;
+    avatarId: string | null;
+    avatarUrl: string | null;
+    frameId?: string | null;
+    identityTier: IdentityTier;
+  } | null;
 }
 
 /**
@@ -103,16 +114,51 @@ export default function NotificationsBell() {
             boxShadow: "0 24px 50px rgba(16,24,40,.18)", padding: 10, display: "block",
           }}
         >
-          <span style={{ display: "block", padding: "6px 8px 8px", fontSize: 13.5, fontWeight: 700 }}>Notifications</span>
-          {items.length ? items.map((n) => (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px 8px" }}>
+            <span style={{ fontSize: 13.5, fontWeight: 700 }}>Notifications</span>
+            {unread > 0 && (
+              <button
+                type="button"
+                onClick={async (e) => {
+                  e.stopPropagation();
+                  await fetch("/api/notifications/read", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({}),
+                  });
+                  setItems((prev) => prev.map((item) => ({ ...item, is_read: true })));
+                }}
+                style={{ background: "none", border: "none", padding: 0, fontSize: 11.5, fontWeight: 650, color: "var(--blue)", cursor: "pointer" }}
+              >
+                Mark all read
+              </button>
+            )}
+          </div>
+          {items.length ? items.slice(0, 10).map((n) => (
             <button
               key={n.id} onClick={() => go(n)}
-              style={{ display: "block", width: "100%", textAlign: "left", padding: "9px 10px", borderRadius: 12, background: n.is_read ? "transparent" : "var(--bg)", border: 0, cursor: "pointer", color: "inherit" }}
+              style={{ display: "flex", gap: 10, width: "100%", textAlign: "left", padding: "9px 10px", borderRadius: 12, background: n.is_read ? "transparent" : "var(--bg)", border: 0, cursor: "pointer", color: "inherit", alignItems: "flex-start" }}
             >
-              <span style={{ display: "block", fontSize: 13, fontWeight: 650 }}>{n.title}</span>
-              {n.body && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.45 }}>{n.body}</span>}
-              <span style={{ display: "block", fontSize: 11, color: "var(--faint)", marginTop: 3 }}>
-                {new Date(n.created_at).toLocaleDateString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+              {n.actor && (
+                <span style={{ flexShrink: 0, marginTop: 2 }}>
+                  <MembershipAvatar
+                    tier={n.actor.identityTier ?? "free"}
+                    initials={initialsFor(n.actor.displayName ?? n.title)}
+                    size={28}
+                    fontSize={10}
+                    avatarId={n.actor.avatarId}
+                    avatarUrl={n.actor.avatarUrl}
+                    frameId={n.actor.frameId}
+                  />
+                </span>
+              )}
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 13, fontWeight: 650 }}>{n.title}</span>
+                {n.body && <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)", marginTop: 2, lineHeight: 1.45 }}>{n.body}</span>}
+                <span style={{ display: "block", fontSize: 11, color: "var(--faint)", marginTop: 3 }}>
+                  {new Date(n.created_at).toLocaleDateString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                </span>
               </span>
             </button>
           )) : (
@@ -120,6 +166,28 @@ export default function NotificationsBell() {
               Nothing yet. Friend requests, messages, shared files and referral rewards will appear here.
             </span>
           )}
+          <div style={{ borderTop: "1px solid var(--line)", marginTop: 6, paddingTop: 6, textAlign: "center" }}>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                router.push("/app/notifications");
+              }}
+              style={{
+                background: "none",
+                border: "none",
+                padding: "6px 8px",
+                fontSize: 12,
+                fontWeight: 650,
+                color: "var(--blue)",
+                cursor: "pointer",
+                width: "100%",
+                borderRadius: 8,
+              }}
+            >
+              View Notification Center →
+            </button>
+          </div>
         </span>
       )}
     </span>

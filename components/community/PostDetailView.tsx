@@ -182,7 +182,7 @@ export default function PostDetailView({ id }: { id: string }) {
           <article style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: "20px 22px", display: "grid", gap: 14 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <Link href={profileHref} aria-label={`View ${name}’s profile`} style={{ display: "inline-flex" }}>
-                <CreatorAvatar displayName={post.author.displayName} username={post.author.username} size={42} />
+                <CreatorAvatar displayName={post.author.displayName} username={post.author.username} avatarUrl={post.author.avatarUrl} frameId={post.author.frameId} size={42} />
               </Link>
               <span style={{ minWidth: 0, flex: 1 }}>
                 <Link href={profileHref} style={{ display: "inline-flex", gap: 5, alignItems: "center", fontSize: 15, fontWeight: 700, color: "var(--ink)", textDecoration: "none" }}>

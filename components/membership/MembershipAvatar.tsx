@@ -1,9 +1,10 @@
 import type { CSSProperties } from "react";
 import { MEMBERSHIP_TIERS, type IdentityTier } from "@/lib/membership/tiers";
 import { resolveAvatar } from "@/lib/membership/avatars";
+import { frameById } from "@/lib/membership/frames";
 
 /**
- * Profile avatar with an optional animated membership ring.
+ * Profile avatar with an optional animated membership ring and avatar frame.
  * - Free ("free" tier): plain gradient-initials avatar — the selected
  *   free-tier avatar gradient where usable, never any premium motion.
  * - Paid tiers: the same core avatar wrapped in a continuously rotating
@@ -13,6 +14,8 @@ import { resolveAvatar } from "@/lib/membership/avatars";
  * - `avatarId` selects a catalog avatar (lib/membership/avatars); locked
  *   or unknown ids gracefully fall back to the free default, so a
  *   downgrade never breaks identity.
+ * - `avatarUrl` displays custom uploaded profile photo.
+ * - `frameId` applies subtle decorative border or achievement/premium frame.
  * Purely presentational: `tier` must come from server-verified
  * entitlement state (see useMembership), never from client claims.
  */
@@ -23,6 +26,8 @@ export default function MembershipAvatar({
   fontSize = 13,
   style,
   avatarId,
+  avatarUrl,
+  frameId,
 }: {
   tier: IdentityTier;
   initials: string;
@@ -30,8 +35,19 @@ export default function MembershipAvatar({
   fontSize?: number;
   style?: CSSProperties;
   avatarId?: string | null;
+  avatarUrl?: string | null;
+  frameId?: string | null;
 }) {
   const def = resolveAvatar(avatarId, tier);
+  const frame = frameById(frameId);
+  const hasFrame = frame.id !== "frame-none";
+
+  const frameStyle: CSSProperties = hasFrame
+    ? {
+        boxShadow: `0 0 0 2px ${frame.borderColor}, 0 0 10px ${frame.glowColor}`,
+      }
+    : {};
+
   const coreStyle: CSSProperties = {
     width: size,
     height: size,
@@ -43,20 +59,46 @@ export default function MembershipAvatar({
     justifyContent: "center",
     fontSize,
     fontWeight: 700,
+    overflow: "hidden",
+    position: "relative",
+    ...frameStyle,
   };
 
   const core = (
     <>
-      {def.pattern !== "plain" && (
-        <span aria-hidden className={`av-pattern avp-${def.pattern}`} />
+      {avatarUrl ? (
+        <img
+          src={avatarUrl}
+          alt=""
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "cover",
+            borderRadius: 999,
+            display: "block",
+          }}
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      ) : (
+        <>
+          {def.pattern !== "plain" && (
+            <span aria-hidden className={`av-pattern avp-${def.pattern}`} />
+          )}
+          <span className="av-label">{initials}</span>
+        </>
       )}
-      <span className="av-label">{initials}</span>
     </>
   );
 
   if (tier === "free") {
     return (
-      <span aria-hidden className="av-core" style={{ ...coreStyle, flexShrink: 0, ...style }}>
+      <span
+        aria-hidden
+        className={`av-core ff-avatar-frame ${hasFrame ? `ff-${frame.id}` : ""}`}
+        style={{ ...coreStyle, flexShrink: 0, ...style }}
+      >
         {core}
       </span>
     );
@@ -75,7 +117,7 @@ export default function MembershipAvatar({
 
   const spark = Math.max(4, Math.round(size * 0.11));
   return (
-    <span className="mem-avatar" style={{ ...vars, ...style }}>
+    <span className={`mem-avatar ff-avatar-frame ${hasFrame ? `ff-${frame.id}` : ""}`} style={{ ...vars, ...style }}>
       <span className="mem-avatar-aura" aria-hidden />
       <span className="mem-avatar-ring" style={{ width: size, height: size }}>
         <span aria-hidden className="mem-avatar-core av-core" style={{ ...coreStyle, width: "100%", height: "100%" }}>

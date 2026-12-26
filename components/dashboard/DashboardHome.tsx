@@ -31,6 +31,7 @@ import {
   Video,
   Workflow,
   Zap,
+  Bookmark,
 } from "lucide-react";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
@@ -174,6 +175,58 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
     }
   };
 
+  const [savedToolSlugs, setSavedToolSlugs] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!user) return;
+    fetch("/api/bookmarks?type=tool", { credentials: "same-origin" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.bookmarks) {
+          const slugs = new Set<string>(data.bookmarks.map((b: { itemId: string }) => b.itemId));
+          setSavedToolSlugs(slugs);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const toggleSaveTool = async (e: React.MouseEvent, tool: (typeof TOOLS)[0]) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isSaved = savedToolSlugs.has(tool.slug);
+    const next = new Set(savedToolSlugs);
+    if (isSaved) next.delete(tool.slug);
+    else next.add(tool.slug);
+    setSavedToolSlugs(next);
+
+    try {
+      if (isSaved) {
+        await fetch("/api/bookmarks", {
+          method: "DELETE",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ itemType: "tool", itemId: tool.slug }),
+        });
+      } else {
+        await fetch("/api/bookmarks", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            itemType: "tool",
+            itemId: tool.slug,
+            title: tool.title,
+            description: tool.short || tool.description,
+            category: tool.category,
+            url: `/app/tools/${tool.slug}`,
+          }),
+        });
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
   // Filter tools
   const tools = useMemo(() => {
     let list = TOOLS;
@@ -255,7 +308,7 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             title="View profile"
             style={{ borderRadius: 999, textDecoration: "none", flexShrink: 0, display: "inline-flex" }}
           >
-            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={40} fontSize={13} avatarId={profile?.avatar_id} />
+            <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={40} fontSize={13} avatarId={profile?.avatar_id} avatarUrl={profile?.avatar_url} frameId={profile?.frame_id} />
           </Link>
 
           <a href="#upload" className="btn btn-dark dash-noandroid" style={{ padding: "10px 18px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -537,18 +590,38 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
                       >
                         <Icon size={22} />
                       </span>
-                      <span
-                        style={{
-                          fontSize: 11,
-                          fontWeight: 700,
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          background: "var(--bg-soft)",
-                          color: "var(--muted)",
-                        }}
-                      >
-                        {tool.category}
-                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: "3px 8px",
+                            borderRadius: 999,
+                            background: "var(--bg-soft)",
+                            color: "var(--muted)",
+                          }}
+                        >
+                          {tool.category}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => void toggleSaveTool(e, tool)}
+                          title={savedToolSlugs.has(tool.slug) ? "Remove from saved" : "Save tool to bookmarks"}
+                          aria-label={savedToolSlugs.has(tool.slug) ? `Remove ${tool.title} from bookmarks` : `Save ${tool.title} to bookmarks`}
+                          style={{
+                            background: "none",
+                            border: "none",
+                            padding: 4,
+                            cursor: "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            color: savedToolSlugs.has(tool.slug) ? "var(--blue)" : "var(--muted)",
+                            transition: "color 0.15s ease",
+                          }}
+                        >
+                          <Bookmark size={15} fill={savedToolSlugs.has(tool.slug) ? "var(--blue)" : "none"} />
+                        </button>
+                      </div>
                     </div>
 
                     <h3 className="font-display" style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.015em", marginTop: 14, marginBottom: 6 }}>
@@ -606,32 +679,41 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
             </p>
           </div>
 
-          {user && rows.length > 0 && !histLoading && (
-            clearArmed ? (
-              <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
-                <span style={{ fontSize: 13, color: "#b3261e", fontWeight: 600 }}>Remove all history?</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <Link
+              href="/app/activity"
+              className="btn btn-ghost"
+              style={{ fontSize: 13, padding: "7px 14px", textDecoration: "none" }}
+            >
+              Unified Timeline →
+            </Link>
+            {user && rows.length > 0 && !histLoading && (
+              clearArmed ? (
+                <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                  <span style={{ fontSize: 13, color: "#b3261e", fontWeight: 600 }}>Remove all history?</span>
+                  <button
+                    onClick={handleClear}
+                    style={{ fontSize: 12.5, fontWeight: 650, background: "#fdeceb", color: "#b3261e", padding: "6px 12px", borderRadius: 999, border: "none", cursor: "pointer" }}
+                  >
+                    Yes, clear all
+                  </button>
+                  <button
+                    onClick={() => setClearArmed(false)}
+                    style={{ fontSize: 12.5, fontWeight: 650, background: "var(--bg-soft)", color: "var(--ink-2)", padding: "6px 12px", borderRadius: 999, border: "none", cursor: "pointer" }}
+                  >
+                    Cancel
+                  </button>
+                </span>
+              ) : (
                 <button
-                  onClick={handleClear}
-                  style={{ fontSize: 12.5, fontWeight: 650, background: "#fdeceb", color: "#b3261e", padding: "6px 12px", borderRadius: 999, border: "none", cursor: "pointer" }}
+                  onClick={() => setClearArmed(true)}
+                  style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", padding: "6px 8px", background: "none", border: "none", cursor: "pointer" }}
                 >
-                  Yes, clear all
+                  Clear history
                 </button>
-                <button
-                  onClick={() => setClearArmed(false)}
-                  style={{ fontSize: 12.5, fontWeight: 650, background: "var(--bg-soft)", color: "var(--ink-2)", padding: "6px 12px", borderRadius: 999, border: "none", cursor: "pointer" }}
-                >
-                  Cancel
-                </button>
-              </span>
-            ) : (
-              <button
-                onClick={() => setClearArmed(true)}
-                style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", padding: "6px 8px", background: "none", border: "none", cursor: "pointer" }}
-              >
-                Clear history
-              </button>
-            )
-          )}
+              )
+            )}
+          </div>
         </div>
 
         {histError && (

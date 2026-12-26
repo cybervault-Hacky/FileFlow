@@ -15,15 +15,23 @@ export interface CommunityProfileRow {
   username: string | null;
   display_name: string | null;
   avatar_id: string | null;
+  avatar_url: string | null;
+  frame_id: string | null;
   bio: string | null;
   website_url: string | null;
+  github_url: string | null;
+  portfolio_url: string | null;
+  twitter_url: string | null;
+  linkedin_url: string | null;
+  cover_url: string | null;
+  cover_preset: string | null;
   creator_category: string | null;
   is_profile_public: boolean | null;
   created_at: string | null;
 }
 
 const PROFILE_COLS =
-  "id, username, display_name, avatar_id, bio, website_url, creator_category, is_profile_public, created_at";
+  "id, username, display_name, avatar_id, avatar_url, frame_id, bio, website_url, github_url, portfolio_url, twitter_url, linkedin_url, cover_url, cover_preset, creator_category, is_profile_public, created_at";
 
 export async function getProfile(admin: SupabaseClient, userId: string): Promise<CommunityProfileRow | null> {
   const { data } = await admin.from("profiles").select(PROFILE_COLS).eq("id", userId).maybeSingle();
@@ -109,26 +117,48 @@ export interface ShapedCreator {
   username: string | null;
   displayName: string | null;
   avatarId: string | null;
+  avatarUrl: string | null;
+  frameId: string | null;
   bio: string | null;
   websiteUrl: string | null;
+  githubUrl: string | null;
+  portfolioUrl: string | null;
+  twitterUrl: string | null;
+  linkedinUrl: string | null;
+  coverUrl: string | null;
+  coverPreset: string | null;
   creatorCategory: string | null;
   isProfilePublic: boolean;
   verifiedCreator: boolean;
   joinedAt: string | null;
+  badges?: string[];
 }
 
-export function shapeCreator(row: CommunityProfileRow, verified: boolean): ShapedCreator {
+export function shapeCreator(
+  row: CommunityProfileRow,
+  verified: boolean,
+  badges: string[] = []
+): ShapedCreator {
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
     avatarId: row.avatar_id,
+    avatarUrl: row.avatar_url ?? null,
+    frameId: row.frame_id ?? "frame-none",
     bio: row.bio,
     websiteUrl: row.website_url,
+    githubUrl: row.github_url ?? null,
+    portfolioUrl: row.portfolio_url ?? null,
+    twitterUrl: row.twitter_url ?? null,
+    linkedinUrl: row.linkedin_url ?? null,
+    coverUrl: row.cover_url ?? null,
+    coverPreset: row.cover_preset ?? "midnight",
     creatorCategory: row.creator_category,
     isProfilePublic: row.is_profile_public !== false,
     verifiedCreator: verified,
     joinedAt: row.created_at,
+    badges,
   };
 }
 

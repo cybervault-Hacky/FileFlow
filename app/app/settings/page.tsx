@@ -11,6 +11,11 @@ import { friendlyAuthError } from "@/lib/supabase/auth-errors";
 import { initialsFor, updateDisplayName } from "@/lib/supabase/profile";
 import MembershipAvatar from "@/components/membership/MembershipAvatar";
 import AvatarPicker from "@/components/membership/AvatarPicker";
+import CustomAvatarEditor from "@/components/settings/CustomAvatarEditor";
+import AvatarFramePicker from "@/components/settings/AvatarFramePicker";
+import ProfileCoverEditor from "@/components/settings/ProfileCoverEditor";
+import PresenceStatusPicker from "@/components/settings/PresenceStatusPicker";
+import SocialLinksEditor from "@/components/settings/SocialLinksEditor";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 import { useMembership } from "@/components/membership/useMembership";
 import RedeemSection from "@/components/settings/RedeemSection";
@@ -195,7 +200,7 @@ export default function SettingsPage() {
         transition={{ duration: 0.7, delay: 0.12, ease: [0.33, 1, 0.68, 1] }}
         style={{ marginTop: 34, background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 24, padding: 26, display: "flex", gap: 18, alignItems: "center", flexWrap: "wrap" }}
       >
-        <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={62} fontSize={19} avatarId={avatarId} />
+        <MembershipAvatar tier={membership.tier} initials={initialsFor(displayName)} size={62} fontSize={19} avatarId={avatarId} avatarUrl={profile?.avatar_url} frameId={profile?.frame_id} />
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minWidth: 0 }}>
             <p className="font-display" style={{ fontSize: 19, fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" }}>
@@ -288,12 +293,61 @@ export default function SettingsPage() {
             </div>
             {nameMsg && <p role="status" style={{ marginTop: 12, fontSize: 13.5, color: "#0b6e4c", fontWeight: 600 }}>{nameMsg}</p>}
             {nameErr && <p role="alert" style={{ marginTop: 12, fontSize: 13.5, color: "#b3261e", fontWeight: 600 }}>{nameErr}</p>}
-          <AvatarPicker
-            tier={membership.tier}
-            initials={initialsFor(displayName)}
-            currentId={avatarId}
-            onSaved={(id) => { setLocalAvatarId(id); void refreshProfile(); }}
-          />
+
+            <PresenceStatusPicker
+              onUpdated={() => {
+                void refreshProfile();
+              }}
+            />
+
+            <CustomAvatarEditor
+              tier={membership.tier}
+              initials={initialsFor(displayName)}
+              currentAvatarId={avatarId}
+              currentAvatarUrl={profile?.avatar_url ?? null}
+              onSaved={() => {
+                void refreshProfile();
+              }}
+            />
+
+            <AvatarFramePicker
+              tier={membership.tier}
+              initials={initialsFor(displayName)}
+              avatarId={avatarId}
+              avatarUrl={profile?.avatar_url ?? null}
+              currentFrameId={profile?.frame_id ?? "frame-none"}
+              onSaved={() => {
+                void refreshProfile();
+              }}
+            />
+
+            <AvatarPicker
+              tier={membership.tier}
+              initials={initialsFor(displayName)}
+              currentId={avatarId}
+              onSaved={(id) => { setLocalAvatarId(id); void refreshProfile(); }}
+            />
+
+            <ProfileCoverEditor
+              tier={membership.tier}
+              currentCoverUrl={profile?.cover_url ?? null}
+              currentCoverPreset={profile?.cover_preset ?? "midnight"}
+              onSaved={() => {
+                void refreshProfile();
+              }}
+            />
+
+            <SocialLinksEditor
+              initialBio={profile?.bio}
+              initialWebsiteUrl={profile?.website_url}
+              initialGithubUrl={profile?.github_url}
+              initialPortfolioUrl={profile?.portfolio_url}
+              initialTwitterUrl={profile?.twitter_url}
+              initialLinkedinUrl={profile?.linkedin_url}
+              onSaved={() => {
+                void refreshProfile();
+              }}
+            />
           </motion.form>
 
           {/* security */}
