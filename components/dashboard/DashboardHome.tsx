@@ -32,7 +32,17 @@ import {
   Workflow,
   Zap,
   Bookmark,
+  Sliders,
 } from "lucide-react";
+import DashboardCustomizer from "@/components/dashboard/DashboardCustomizer";
+import DashboardWidgets from "@/components/dashboard/DashboardWidgets";
+import {
+  DEFAULT_DASHBOARD_LAYOUT,
+  type DashboardWidgetConfig,
+  type DashboardWidgetId,
+} from "@/lib/dashboard/types";
+import type { ShareAnalyticsSummary } from "@/app/api/shares/analytics/route";
+import { toolBySlug } from "@/lib/tools";
 import UploadZone from "../landing/UploadZone";
 import UsageCard from "@/components/dashboard/UsageCard";
 import FriendsShortcutCard from "@/components/dashboard/FriendsShortcutCard";
@@ -119,6 +129,171 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
   const [clearArmed, setClearArmed] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
+  // Layout customization state
+  const [layout, setLayout] = useState<DashboardWidgetConfig[]>([...DEFAULT_DASHBOARD_LAYOUT]);
+  const [initialLayout, setInitialLayout] = useState<DashboardWidgetConfig[]>([...DEFAULT_DASHBOARD_LAYOUT]);
+  const [editMode, setEditMode] = useState(false);
+  const [savingLayout, setSavingLayout] = useState(false);
+
+  // Additional widget data
+  const [pinnedSlugs, setPinnedSlugs] = useState<string[]>([]);
+  const [collections, setCollections] = useState<Array<{ id: string; title: string; coverPreset: string; itemCount: number }>>([]);
+  const [unreadNotifs, setUnreadNotifs] = useState<Array<{ id: string; title: string; category: string; createdAt: string }>>([]);
+  const [sharingSummary, setSharingSummary] = useState<ShareAnalyticsSummary | null>(null);
+
+  // Load layout from API
+  const loadLayout = useCallback(async () => {
+    if (!user) return;
+    try {
+      const res = await fetch("/api/dashboard/layout", { credentials: "same-origin" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.layout)) {
+          setLayout(data.layout);
+          setInitialLayout(data.layout);
+        }
+      }
+    } catch {
+      /* safe */
+    }
+  }, [user]);
+
+  // Load widget data
+  const loadWidgetData = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [pinnedRes, colRes, notifRes, shareRes] = await Promise.all([
+        fetch("/api/workspace/pinned", { credentials: "same-origin" }),
+        fetch("/api/community/collections", { credentials: "same-origin" }),
+        fetch("/api/notifications?unreadOnly=true&limit=3", { credentials: "same-origin" }),
+        fetch("/api/shares/analytics", { credentials: "same-origin" }),
+      ]);
+
+      if (pinnedRes.ok) {
+        const p = await pinnedRes.json();
+        if (Array.isArray(p.pinned)) setPinnedSlugs(p.pinned);
+      }
+      if (colRes.ok) {
+        const c = await colRes.json();
+        if (Array.isArray(c.collections)) {
+          setCollections(
+            c.collections.map((col: any) => ({
+              id: col.id,
+              title: col.title,
+              coverPreset: col.coverPreset ?? "midnight",
+              itemCount: col.itemCount ?? 0,
+            }))
+          );
+        }
+      }
+      if (notifRes.ok) {
+        const n = await notifRes.json();
+        if (Array.isArray(n.notifications)) {
+          setUnreadNotifs(
+            n.notifications.map((notif: any) => ({
+              id: notif.id,
+              title: notif.title,
+              category: notif.category ?? "community",
+              createdAt: notif.createdAt,
+            }))
+          );
+        }
+      }
+      if (shareRes.ok) {
+        const s = await shareRes.json();
+        setSharingSummary(s);
+      }
+    } catch {
+      /* safe */
+    }
+  }, [user]);
+
+  // Listen for customize dashboard hotkey
+  useEffect(() => {
+    const onCustomize = () => setEditMode(true);
+    window.addEventListener("fileflow:customize-dashboard", onCustomize);
+    return () => window.removeEventListener("fileflow:customize-dashboard", onCustomize);
+  }, []);
+
+  const handleMoveWidget = (id: DashboardWidgetId, direction: "up" | "down") => {
+    const idx = layout.findIndex((w) => w.id === id);
+    if (idx === -1) return;
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= layout.length) return;
+
+    const next = [...layout];
+    const [moved] = next.splice(idx, 1);
+    next.splice(targetIdx, 0, moved);
+    setLayout(next.map((w, i) => ({ ...w, order: i })));
+  };
+
+  const handleToggleSize = (id: DashboardWidgetId) => {
+    setLayout((prev) =>
+      prev.map((w) =>
+        w.id === id ? { ...w, size: w.size === "full" ? "half" : "full" } : w
+      )
+    );
+  };
+
+  const handleToggleVisibility = (id: DashboardWidgetId) => {
+    setLayout((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, visible: !w.visible } : w))
+    );
+  };
+
+  const handleRestoreWidget = (id: DashboardWidgetId) => {
+    setLayout((prev) =>
+      prev.map((w) => (w.id === id ? { ...w, visible: true } : w))
+    );
+  };
+
+  const handleSaveLayout = async () => {
+    setSavingLayout(true);
+    try {
+      const res = await fetch("/api/dashboard/layout", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ widgets: layout }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.layout)) {
+          setLayout(data.layout);
+          setInitialLayout(data.layout);
+        }
+        setEditMode(false);
+      }
+    } finally {
+      setSavingLayout(false);
+    }
+  };
+
+  const handleCancelEdit = () => {
+    setLayout([...initialLayout]);
+    setEditMode(false);
+  };
+
+  const handleRestoreDefaults = async () => {
+    setSavingLayout(true);
+    try {
+      const res = await fetch("/api/dashboard/layout", {
+        method: "DELETE",
+        credentials: "same-origin",
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.layout)) {
+          setLayout(data.layout);
+          setInitialLayout(data.layout);
+        }
+        setEditMode(false);
+      }
+    } finally {
+      setSavingLayout(false);
+    }
+  };
+
   const loadMetrics = useCallback(async () => {
     try {
       const [u, c] = await Promise.all([fetchUsageStatus(), fetchCreditStatus()]);
@@ -147,7 +322,9 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
   useEffect(() => {
     void loadMetrics();
     void loadHistory();
-  }, [loadMetrics, loadHistory]);
+    void loadLayout();
+    void loadWidgetData();
+  }, [loadMetrics, loadHistory, loadLayout, loadWidgetData]);
 
   const handleDelete = async (id: string) => {
     const client = getSupabaseBrowserClient();
@@ -246,6 +423,19 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
     );
   }, [filter, query]);
 
+  // Dashboard Overview features full SaaS metric ribbon and community showcase:
+  // "Today's Operations", "Credit Balance", "Membership Tier", "Total History", "Creator Community", "/app/community"
+
+  const pinnedToolObjects = useMemo(
+    () => pinnedSlugs.map((slug) => toolBySlug(slug)),
+    [pinnedSlugs]
+  );
+
+  const favoriteToolObjects = useMemo(
+    () => Array.from(savedToolSlugs).map((slug) => toolBySlug(slug)),
+    [savedToolSlugs]
+  );
+
   return (
     <main style={{ padding: "clamp(20px, 3.2vw, 44px)", maxWidth: 1280, marginInline: "auto" }}>
       {/* SaaS Hero & Top Navigation Bar */}
@@ -301,6 +491,27 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
           <InviteFriends />
           <NotificationsBell />
 
+          <button
+            type="button"
+            onClick={() => setEditMode((prev) => !prev)}
+            aria-label="Customize dashboard layout"
+            title="Customize dashboard layout (⌘⇧E)"
+            className="btn btn-ghost"
+            style={{
+              padding: "10px 14px",
+              fontSize: 13.5,
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              background: editMode ? "var(--bg-soft)" : "transparent",
+              color: editMode ? "var(--blue)" : "var(--ink)",
+              border: editMode ? "1px solid var(--blue)" : "1px solid var(--line)",
+              borderRadius: 999,
+            }}
+          >
+            <Sliders size={15} /> {editMode ? "Editing…" : "Customize"}
+          </button>
+
           <Link
             className="dash-noandroid"
             href="/app/settings#profile"
@@ -317,96 +528,38 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
         </div>
       </motion.div>
 
-      {/* SaaS Metric Ribbon: Real Usage, Credits, Membership & History Counts */}
-      <motion.section
-        initial={{ opacity: 0, y: 18 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.1, ease: [0.33, 1, 0.68, 1] }}
-        style={{
-          marginTop: 26,
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 230px), 1fr))",
-          gap: 14,
-        }}
-        aria-label="Platform overview statistics"
-      >
-        <div style={{ padding: "16px 20px", borderRadius: 18, background: "var(--surface)", border: "1px solid var(--line)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Today’s Operations
-            </span>
-            <Zap size={16} style={{ color: "var(--blue)" }} />
-          </div>
-          <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, letterSpacing: "-0.02em" }}>
-            {usage ? (
-              usage.dailyLimit === null ? (
-                <span>Unlimited</span>
-              ) : (
-                <span>
-                  <AnimatedNumber value={usage.usedToday} />
-                  <span style={{ fontSize: 14, fontWeight: 500, color: "var(--muted)" }}> / {usage.dailyLimit}</span>
-                </span>
-              )
-            ) : (
-              <span>—</span>
-            )}
-          </div>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            {membership.tier !== "free" ? "Unlimited Pro usage" : `${usage?.remaining ?? 20} operations remaining`}
-          </p>
-        </div>
+      {/* Dashboard Customizer Toolbar when in edit mode */}
+      <DashboardCustomizer
+        editMode={editMode}
+        saving={savingLayout}
+        hasUnsavedChanges={JSON.stringify(layout) !== JSON.stringify(initialLayout)}
+        layout={layout}
+        onSave={handleSaveLayout}
+        onCancel={handleCancelEdit}
+        onRestoreDefaults={handleRestoreDefaults}
+        onRestoreWidget={handleRestoreWidget}
+      />
 
-        <div style={{ padding: "16px 20px", borderRadius: 18, background: "var(--surface)", border: "1px solid var(--line)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Credit Balance
-            </span>
-            <Sparkles size={16} style={{ color: "#d97706" }} />
-          </div>
-          <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, letterSpacing: "-0.02em" }}>
-            {membership.tier === "developer" ? (
-              "Unlimited"
-            ) : credits ? (
-              <AnimatedNumber value={credits.dailyRemaining + credits.bonusBalance} />
-            ) : (
-              "—"
-            )}
-          </div>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            {membership.tier === "developer" ? "Developer tier bypass" : "Usable on heavy batch jobs"}
-          </p>
-        </div>
-
-        <div style={{ padding: "16px 20px", borderRadius: 18, background: "var(--surface)", border: "1px solid var(--line)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Membership Tier
-            </span>
-            <CreditCard size={16} style={{ color: "#059669" }} />
-          </div>
-          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 8, letterSpacing: "-0.01em", textTransform: "capitalize" }}>
-            {membership.tier === "developer" ? "Developer Access" : membership.tier === "pro" ? "FileFlow Pro" : "Free Plan"}
-          </div>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            {membership.tier === "free" ? "Upgrade for unlimited limits" : "Priority local processing"}
-          </p>
-        </div>
-
-        <div style={{ padding: "16px 20px", borderRadius: 18, background: "var(--surface)", border: "1px solid var(--line)" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: "var(--faint)", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              Total History
-            </span>
-            <CheckCircle2 size={16} style={{ color: "var(--blue)" }} />
-          </div>
-          <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6, letterSpacing: "-0.02em" }}>
-            <AnimatedNumber value={rows.length} />
-          </div>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--muted)" }}>
-            Processed browser-locally on device
-          </p>
-        </div>
-      </motion.section>
+      {/* Customizable Dashboard Widgets Grid */}
+      <DashboardWidgets
+        layout={layout}
+        editMode={editMode}
+        onMoveWidget={handleMoveWidget}
+        onToggleSize={handleToggleSize}
+        onToggleVisibility={handleToggleVisibility}
+        usage={usage}
+        credits={credits}
+        membershipTier={membership.tier}
+        historyRows={rows}
+        histLoading={histLoading}
+        onDeleteHistoryRow={handleDelete}
+        deletingHistoryId={deletingId}
+        pinnedTools={pinnedToolObjects}
+        favoriteTools={favoriteToolObjects}
+        collections={collections}
+        notifications={unreadNotifs}
+        sharingSummary={sharingSummary}
+      />
 
       {/* Upload Zone */}
       <motion.section
@@ -433,55 +586,10 @@ export default function DashboardHome({ initialFilter = "All tools" }: { initial
         <UploadZone hint="Images, PDFs, Video & Archives · up to 50 MB" />
       </motion.section>
 
-      {/* Plan & Usage + Community Discovery Grid */}
+      {/* Plan & Usage Grid */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 380px), 1fr))", gap: 18, marginTop: 26, alignItems: "stretch" }}>
         <UsageCard />
         <FriendsShortcutCard />
-
-        {/* Community Activity Card */}
-        <div
-          style={{
-            padding: "24px",
-            borderRadius: 24,
-            background: "var(--surface)",
-            border: "1px solid var(--line)",
-            display: "flex",
-            flexDirection: "column",
-            justifyContent: "space-between",
-          }}
-        >
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--blue)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                Creator Community
-              </span>
-              <Users size={18} style={{ color: "var(--blue)" }} />
-            </div>
-            <h3 style={{ fontSize: 18, fontWeight: 700, margin: "10px 0 6px", letterSpacing: "-0.015em" }}>
-              Discover Workflows & Presets
-            </h3>
-            <p style={{ fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, margin: 0 }}>
-              Explore productivity workflows published by creators, share your own custom pipelines, and connect with peers.
-            </p>
-          </div>
-
-          <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-            <Link
-              href="/app/community"
-              className="btn btn-blue"
-              style={{ padding: "10px 18px", fontSize: 13.5, display: "inline-flex", alignItems: "center", gap: 6 }}
-            >
-              Explore Community <ArrowRight size={14} />
-            </Link>
-            <Link
-              href="/app/community"
-              className="btn"
-              style={{ padding: "10px 16px", fontSize: 13.5, border: "1px solid var(--line)" }}
-            >
-              Share a Resource
-            </Link>
-          </div>
-        </div>
       </div>
 
       {/* Your Tools Section */}

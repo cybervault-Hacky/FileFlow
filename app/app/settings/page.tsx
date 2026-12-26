@@ -19,6 +19,8 @@ import SocialLinksEditor from "@/components/settings/SocialLinksEditor";
 import MembershipBadge from "@/components/membership/MembershipBadge";
 import { useMembership } from "@/components/membership/useMembership";
 import RedeemSection from "@/components/settings/RedeemSection";
+import DashboardWorkspacePreferences from "@/components/settings/DashboardWorkspacePreferences";
+import KeyboardShortcutsEditor from "@/components/settings/KeyboardShortcutsEditor";
 import { MOTION_PREF_EVENT, MOTION_PREF_KEY } from "@/components/animations/MotionPreference";
 
 const PREFS = [
@@ -403,6 +405,10 @@ export default function SettingsPage() {
           </motion.form>
 
           <RedeemSection />
+
+          <DashboardWorkspacePreferences />
+
+          <KeyboardShortcutsEditor />
 
           {/* account info */}
           <motion.div

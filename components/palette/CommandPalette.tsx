@@ -23,6 +23,9 @@ import {
   X,
   CreditCard,
   Gift,
+  Briefcase,
+  Keyboard,
+  LayoutGrid,
 } from "lucide-react";
 import { TOOLS, type Tool } from "@/lib/tools";
 import { useMembership } from "@/components/membership/useMembership";
@@ -148,6 +151,16 @@ export default function CommandPalette() {
         icon: Layers,
         action: () => router.push("/app"),
         shortcut: "G O",
+      },
+      {
+        id: "nav:workspace",
+        title: "My Workspace",
+        description: "Personal workspace hub with pinned tools and custom sections",
+        category: "Navigation",
+        keywords: ["workspace", "pinned", "sections", "tools", "hub"],
+        icon: Briefcase,
+        action: () => router.push("/app/workspace"),
+        shortcut: "G W",
       },
       {
         id: "nav:saved",
@@ -293,6 +306,29 @@ export default function CommandPalette() {
 
     // 4. Quick Actions
     cmds.push(
+      {
+        id: "act:customize-dashboard",
+        title: "Customize Dashboard Layout",
+        description: "Reorder, resize, or toggle widgets on your dashboard",
+        category: "Actions",
+        keywords: ["dashboard", "customize", "layout", "widgets", "reorder"],
+        icon: LayoutGrid,
+        action: () => {
+          router.push("/app");
+          setTimeout(() => window.dispatchEvent(new CustomEvent("fileflow:customize-dashboard")), 100);
+        },
+        shortcut: "⌘⇧E",
+      },
+      {
+        id: "act:shortcuts-help",
+        title: "Keyboard Shortcuts Reference",
+        description: "View all active keyboard shortcuts and navigation hotkeys",
+        category: "Actions",
+        keywords: ["shortcuts", "hotkeys", "keyboard", "help"],
+        icon: Keyboard,
+        action: () => window.dispatchEvent(new CustomEvent("fileflow:open-shortcuts-help")),
+        shortcut: "?",
+      },
       {
         id: "act:new-workflow",
         title: "Create Image Workflow",

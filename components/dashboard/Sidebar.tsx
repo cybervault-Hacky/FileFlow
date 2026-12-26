@@ -23,6 +23,7 @@ import {
   Activity,
   Bell,
   Search,
+  Briefcase,
 } from "lucide-react";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { initialsFor } from "@/lib/supabase/profile";
@@ -34,6 +35,7 @@ import NotificationsBell from "@/components/dashboard/NotificationsBell";
 
 const NAV = [
   { label: "Overview", href: "/app", icon: LayoutGrid },
+  { label: "My Workspace", href: "/app/workspace", icon: Briefcase },
   { label: "All Tools", href: "/app#tools", icon: Layers },
   { label: "Image Tools", href: "/app?tools=image#tools", icon: ImageIcon },
   { label: "PDF Tools", href: "/app?tools=pdf#tools", icon: FileText },
@@ -77,6 +79,7 @@ function NavList({ onNavigate, pillId = "sb-pill" }: { onNavigate?: () => void; 
     label === "Chat" ? counts?.unreadMessages ?? 0 : 0;
   const isActive = (label: string) => {
     if (label === "Settings") return pathname === "/app/settings";
+    if (label === "My Workspace") return pathname.startsWith("/app/workspace");
     if (label === "Friends") return pathname === "/app/friends";
     if (label === "Chat") return pathname.startsWith("/app/chat");
     if (label === "Community") return pathname.startsWith("/app/community");
