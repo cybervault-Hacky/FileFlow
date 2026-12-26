@@ -64,7 +64,7 @@ function ShareRow({ share, mine, onRevoked }: { share: ShareSummary; mine: boole
 
   return (
     <li className="ffchat-share-row">
-      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={40} fontSize={13} avatarId={other?.avatarId} avatarUrl={other?.avatarUrl} />
+      <MembershipAvatar tier={other?.identityTier ?? "free"} initials={initialsFor(name)} size={40} fontSize={13} avatarId={other?.avatarId} avatarUrl={other?.avatarUrl} frameId={other?.frameId} />
       <span style={{ flex: 1, minWidth: 180 }}>
         <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14, fontWeight: 650 }}>
           {share.filename}

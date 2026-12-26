@@ -29,18 +29,25 @@ function PersonRow({
   actions?: React.ReactNode;
 }) {
   const name = person.displayName?.trim() || person.username || "FileFlow user";
+  const statusColor =
+    person.presenceStatus === "online" ? "#10b981" :
+    person.presenceStatus === "away" ? "#f59e0b" :
+    person.presenceStatus === "busy" ? "#ef4444" :
+    person.presenceStatus === "dnd" ? "#dc2626" :
+    person.online ? "#10b981" : null;
+
   return (
     <li style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", flexWrap: "wrap" }}>
       <span style={{ position: "relative", flexShrink: 0 }}>
-        <MembershipAvatar tier={person.identityTier} initials={initialsFor(name)} size={40} fontSize={13} avatarId={person.avatarId} avatarUrl={person.avatarUrl} />
-        {person.online && (
-          <span aria-label="Online now" title="Online now" style={{ position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: "#12b76a", border: "2px solid var(--surface)" }} />
+        <MembershipAvatar tier={person.identityTier} initials={initialsFor(name)} size={40} fontSize={13} avatarId={person.avatarId} avatarUrl={person.avatarUrl} frameId={person.frameId} />
+        {statusColor && (
+          <span aria-label={person.presenceStatus || "Online"} title={person.presenceStatus || "Online"} style={{ position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 999, background: statusColor, border: "2px solid var(--surface)" }} />
         )}
       </span>
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ display: "block", fontSize: 14.5, fontWeight: 650, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</span>
         <span style={{ display: "block", fontSize: 12.5, color: "var(--muted)" }}>
-          {person.username ? `@${person.username}` : "No username yet"} · {person.online ? "Online now" : "Offline"}
+          {person.username ? `@${person.username}` : "No username yet"} · {person.customStatus ? `“${person.customStatus}” · ` : ""}{person.presenceStatus ?? (person.online ? "Online" : "Offline")}
         </span>
       </span>
       {actions}

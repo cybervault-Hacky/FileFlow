@@ -19,6 +19,7 @@ interface NotificationItem {
     displayName: string | null;
     avatarId: string | null;
     avatarUrl: string | null;
+    frameId?: string | null;
     identityTier: IdentityTier;
   } | null;
 }
@@ -128,6 +129,7 @@ export default function NotificationsBell() {
                     fontSize={10}
                     avatarId={n.actor.avatarId}
                     avatarUrl={n.actor.avatarUrl}
+                    frameId={n.actor.frameId}
                   />
                 </span>
               )}

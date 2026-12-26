@@ -405,13 +405,13 @@ export function ChatThread({
               <ArrowLeft size={19} />
             </Link>
             <span style={{ position: "relative", flexShrink: 0 }}>
-              <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={44} fontSize={14} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} />
+              <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={44} fontSize={14} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} frameId={peer?.frameId} />
               {peer?.online && <span className="ffchat-dot" aria-hidden="true" />}
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <h1 className="font-display" style={{ fontSize: 18, fontWeight: 720, letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{peerName}</h1>
               <p style={{ fontSize: 12.5, color: "var(--muted)" }}>
-                {peer?.username ? `@${peer.username} · ` : ""}{peer?.online ? "Online now" : "Offline"}
+                {peer?.username ? `@${peer.username} · ` : ""}{peer?.customStatus ? `“${peer.customStatus}” · ` : ""}{peer?.presenceStatus ?? (peer?.online ? "Online now" : "Offline")}
               </p>
             </span>
             <span
@@ -503,7 +503,7 @@ export function ChatThread({
                     {!mine && (
                       <span style={{ width: 28, flexShrink: 0 }} aria-hidden={isGroupEnd ? undefined : "true"}>
                         {isGroupEnd && (
-                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={28} fontSize={10} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} />
+                          <MembershipAvatar tier={peer?.identityTier ?? "free"} initials={initialsFor(peerName)} size={28} fontSize={10} avatarId={peer?.avatarId} avatarUrl={peer?.avatarUrl} frameId={peer?.frameId} />
                         )}
                       </span>
                     )}

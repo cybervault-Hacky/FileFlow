@@ -31,8 +31,11 @@ export interface PublicProfile {
   displayName: string | null;
   avatarId: string;
   avatarUrl: string | null;
+  frameId: string;
   identityTier: IdentityTier;
   online: boolean;
+  presenceStatus: "online" | "away" | "busy" | "dnd" | "offline";
+  customStatus: string | null;
 }
 
 /** Shape public profiles for a set of user ids (presence = real heartbeat). */
@@ -45,9 +48,9 @@ export async function publicProfiles(
   const onlineCutoff = new Date(Date.now() - 2 * 60 * 1000).toISOString();
 
   const [{ data: profiles }, { data: entitlements }, { data: presence }, { data: grants }] = await Promise.all([
-    admin.from("profiles").select("id, username, display_name, avatar_id, avatar_url").in("id", userIds),
+    admin.from("profiles").select("id, username, display_name, avatar_id, avatar_url, frame_id").in("id", userIds),
     admin.from("plan_entitlements").select("user_id, plan, status, current_period_end").in("user_id", userIds),
-    admin.from("user_presence").select("user_id, last_seen_at").in("user_id", userIds),
+    admin.from("user_presence").select("user_id, last_seen_at, status, custom_status").in("user_id", userIds),
     admin.from("admin_membership_grants").select("user_id, tier, expires_at").in("user_id", userIds).is("revoked_at", null),
   ]);
 
@@ -68,20 +71,35 @@ export async function publicProfiles(
   for (const devId of await developerUserIds(admin, userIds)) {
     tierByUser.set(devId, "developer");
   }
-  const onlineByUser = new Set<string>();
+
+  // Presence map: strictly respects invisible mode and 2-minute stale threshold
+  const presenceByUser = new Map<string, { status: "online" | "away" | "busy" | "dnd" | "offline"; custom: string | null }>();
   for (const p of presence ?? []) {
-    if (String(p.last_seen_at) >= onlineCutoff) onlineByUser.add(p.user_id as string);
+    const isRecent = String(p.last_seen_at) >= onlineCutoff;
+    const rawStatus = (p.status as string) || "online";
+    if (isRecent && rawStatus !== "invisible") {
+      const validStatus = (["online", "away", "busy", "dnd"].includes(rawStatus) ? rawStatus : "online") as "online" | "away" | "busy" | "dnd";
+      presenceByUser.set(p.user_id as string, {
+        status: validStatus,
+        custom: (p.custom_status as string | null) ?? null,
+      });
+    }
   }
+
   for (const p of profiles ?? []) {
     const id = p.id as string;
+    const pres = presenceByUser.get(id);
     out.set(id, {
       id,
       username: (p.username as string | null) ?? null,
       displayName: (p.display_name as string | null) ?? null,
       avatarId: (p.avatar_id as string | null) ?? "free-default",
       avatarUrl: (p.avatar_url as string | null) ?? null,
+      frameId: (p.frame_id as string | null) ?? "frame-none",
       identityTier: tierByUser.get(id) ?? "free",
-      online: onlineByUser.has(id),
+      online: Boolean(pres),
+      presenceStatus: pres ? pres.status : "offline",
+      customStatus: pres ? pres.custom : null,
     });
   }
   return out;

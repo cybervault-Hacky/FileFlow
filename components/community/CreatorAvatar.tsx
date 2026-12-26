@@ -1,23 +1,35 @@
 import { initialsFor } from "@/lib/supabase/profile";
+import { frameById } from "@/lib/membership/frames";
 
 /** Community avatar: renders custom uploaded profile photo when present,
- *  gracefully falling back to the polished initials medallion. */
+ *  with support for avatar frames and graceful fallback to the initials medallion. */
 export default function CreatorAvatar({
   displayName,
   username,
   avatarUrl,
+  frameId,
   size = 38,
 }: {
   displayName?: string | null;
   username?: string | null;
   avatarUrl?: string | null;
+  frameId?: string | null;
   size?: number;
 }) {
   const label = displayName?.trim() || username || "?";
+  const frame = frameById(frameId);
+  const hasFrame = frame.id !== "frame-none";
+
+  const frameStyle: React.CSSProperties = hasFrame
+    ? {
+        boxShadow: `0 0 0 2px ${frame.borderColor}, 0 0 10px ${frame.glowColor}`,
+      }
+    : {};
 
   if (avatarUrl) {
     return (
       <span
+        className={`ff-avatar-frame ${hasFrame ? `ff-${frame.id}` : ""}`}
         style={{
           width: size,
           height: size,
@@ -26,6 +38,7 @@ export default function CreatorAvatar({
           flexShrink: 0,
           display: "inline-block",
           background: "#eef1ff",
+          ...frameStyle,
         }}
       >
         <img
@@ -49,6 +62,7 @@ export default function CreatorAvatar({
   return (
     <span
       aria-hidden
+      className={`ff-avatar-frame ${hasFrame ? `ff-${frame.id}` : ""}`}
       style={{
         width: size,
         height: size,
@@ -61,6 +75,7 @@ export default function CreatorAvatar({
         fontSize: Math.max(11, Math.round(size * 0.36)),
         fontWeight: 700,
         flexShrink: 0,
+        ...frameStyle,
       }}
     >
       {initialsFor(label)}

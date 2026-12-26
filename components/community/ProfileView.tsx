@@ -14,6 +14,9 @@ import {
 import CreatorAvatar from "./CreatorAvatar";
 import PostCard from "./PostCard";
 import VerifiedBadge from "./VerifiedBadge";
+import BadgeShowcase from "./BadgeShowcase";
+import { coverPresetById } from "@/lib/community/covers";
+import { Globe, Github, Briefcase, Twitter, Linkedin } from "lucide-react";
 
 function CreatorRow({ creator }: { creator: Creator }) {
   const name = creator.displayName?.trim() || creator.username || "Creator";
@@ -116,6 +119,7 @@ export default function ProfileView({ username }: { username: string }) {
 
   const c = data.creator;
   const name = c.displayName?.trim() || c.username || "Creator";
+  const coverPreset = coverPresetById(c.coverPreset);
   const followLabel =
     data.followStatus === "accepted" ? "Following" :
     data.followStatus === "pending" ? "Request sent" :
@@ -123,30 +127,49 @@ export default function ProfileView({ username }: { username: string }) {
 
   return (
     <main style={{ padding: "clamp(22px,3.5vw,44px)", maxWidth: 860, marginInline: "auto", display: "grid", gap: 16 }}>
-      <section style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, padding: "20px 22px", display: "grid", gap: 12 }}>
-        <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap" }}>
-          <CreatorAvatar displayName={c.displayName} username={c.username} avatarUrl={c.avatarUrl} size={64} />
-          <div style={{ flex: "1 1 240px", minWidth: 0 }}>
-            <h1 className="font-display" style={{ margin: 0, fontSize: 24, fontWeight: 720, letterSpacing: "-0.02em", display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap" }}>
-              {name}
-              {c.verifiedCreator && <VerifiedBadge size={20} />}
-            </h1>
-            <p style={{ margin: "2px 0 0", fontSize: 13.5, color: "var(--muted)" }}>@{c.username}</p>
-            {c.verifiedCreator && (
-              <p style={{ margin: "6px 0 0", fontSize: 12.5, color: "#245bff", fontWeight: 650 }}>
-                Verified Creator — identity and creator trust reviewed by FileFlow.
-              </p>
-            )}
-            <p style={{ margin: "8px 0 0", display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12.5, color: "var(--muted)" }}>
-              {c.joinedAt && (
-                <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
-                  <CalendarDays size={13} /> Joined {new Date(c.joinedAt).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}
-                </span>
+      <section style={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 18, overflow: "hidden", display: "grid", gap: 0 }}>
+        {/* Profile Cover Banner */}
+        <div
+          style={{
+            width: "100%",
+            height: "clamp(120px, 18vw, 180px)",
+            background: c.coverUrl ? `url("${c.coverUrl}") center/cover no-repeat` : coverPreset.gradient,
+            position: "relative",
+          }}
+        />
+
+        <div style={{ padding: "20px 22px", display: "grid", gap: 14 }}>
+          <div style={{ display: "flex", gap: 14, alignItems: "flex-start", flexWrap: "wrap", marginTop: -42 }}>
+            <CreatorAvatar displayName={c.displayName} username={c.username} avatarUrl={c.avatarUrl} frameId={c.frameId} size={72} />
+            <div style={{ flex: "1 1 240px", minWidth: 0, paddingTop: 38 }}>
+              <h1 className="font-display" style={{ margin: 0, fontSize: 24, fontWeight: 720, letterSpacing: "-0.02em", display: "flex", gap: 7, alignItems: "center", flexWrap: "wrap" }}>
+                {name}
+                {c.verifiedCreator && <VerifiedBadge size={20} />}
+              </h1>
+              <p style={{ margin: "2px 0 0", fontSize: 13.5, color: "var(--muted)" }}>@{c.username}</p>
+
+              {/* Badge Showcase */}
+              {c.badges && c.badges.length > 0 && (
+                <div style={{ marginTop: 8 }}>
+                  <BadgeShowcase badgeIds={c.badges} />
+                </div>
               )}
-              {!c.isProfilePublic && <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}><Lock size={13} /> Private profile</span>}
-              {c.creatorCategory && !data.restricted && <span>{c.creatorCategory}</span>}
-            </p>
-          </div>
+
+              {c.verifiedCreator && (
+                <p style={{ margin: "6px 0 0", fontSize: 12.5, color: "#245bff", fontWeight: 650 }}>
+                  Verified Creator — identity and creator trust reviewed by FileFlow.
+                </p>
+              )}
+              <p style={{ margin: "8px 0 0", display: "flex", gap: 12, flexWrap: "wrap", fontSize: 12.5, color: "var(--muted)" }}>
+                {c.joinedAt && (
+                  <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}>
+                    <CalendarDays size={13} /> Joined {new Date(c.joinedAt).toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" })}
+                  </span>
+                )}
+                {!c.isProfilePublic && <span style={{ display: "inline-flex", gap: 5, alignItems: "center" }}><Lock size={13} /> Private profile</span>}
+                {c.creatorCategory && !data.restricted && <span>{c.creatorCategory}</span>}
+              </p>
+            </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {data.mine ? (
@@ -215,11 +238,38 @@ export default function ProfileView({ username }: { username: string }) {
         ) : (
           <>
             {c.bio && <p style={{ margin: 0, fontSize: 14.5, color: "var(--ink-2)", lineHeight: 1.65 }}>{c.bio}</p>}
-            {c.websiteUrl && !data.restricted && (
-              <a href={c.websiteUrl} target="_blank" rel="noopener noreferrer ugc" style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 13.5, fontWeight: 650, color: "var(--blue)" }}>
-                <ExternalLink size={14} /> Portfolio / website
-              </a>
+
+            {/* Social & Portfolio Links */}
+            {!data.restricted && (c.websiteUrl || c.githubUrl || c.portfolioUrl || c.twitterUrl || c.linkedinUrl) && (
+              <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "center", fontSize: 13 }}>
+                {c.websiteUrl && (
+                  <a href={c.websiteUrl} target="_blank" rel="noopener noreferrer ugc" style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 650, color: "var(--blue)" }}>
+                    <Globe size={13} /> Website
+                  </a>
+                )}
+                {c.githubUrl && (
+                  <a href={c.githubUrl} target="_blank" rel="noopener noreferrer ugc" style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 650, color: "var(--ink)" }}>
+                    <Github size={13} /> GitHub
+                  </a>
+                )}
+                {c.portfolioUrl && (
+                  <a href={c.portfolioUrl} target="_blank" rel="noopener noreferrer ugc" style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 650, color: "#059669" }}>
+                    <Briefcase size={13} /> Portfolio
+                  </a>
+                )}
+                {c.twitterUrl && (
+                  <a href={c.twitterUrl} target="_blank" rel="noopener noreferrer ugc" style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 650, color: "#0284c7" }}>
+                    <Twitter size={13} /> Twitter / X
+                  </a>
+                )}
+                {c.linkedinUrl && (
+                  <a href={c.linkedinUrl} target="_blank" rel="noopener noreferrer ugc" style={{ display: "inline-flex", gap: 5, alignItems: "center", fontWeight: 650, color: "#0077b5" }}>
+                    <Linkedin size={13} /> LinkedIn
+                  </a>
+                )}
+              </div>
             )}
+
             {data.restricted && data.reason === "private_profile" && (
               <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)", lineHeight: 1.6, display: "flex", gap: 7, alignItems: "flex-start" }}>
                 <Lock size={15} style={{ flexShrink: 0, marginTop: 2 }} />
@@ -319,6 +369,7 @@ export default function ProfileView({ username }: { username: string }) {
             {notice}
           </p>
         )}
+        </div>
       </section>
 
       {data.mine && requests && requests.length > 0 && (

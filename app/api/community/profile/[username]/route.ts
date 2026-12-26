@@ -5,6 +5,7 @@ import {
   blockedEitherWay, canViewProfileContent, followStatus, getProfileByUsername,
   shapeCreator, shapePosts, verifiedCreatorIds, type CommunityPostRow,
 } from "@/lib/community/server";
+import { resolveUserBadgeIds } from "@/lib/community/badges";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,8 +26,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ user
   const target = await getProfileByUsername(admin, username.toLowerCase());
   if (!target || !target.username) return NextResponse.json({ code: "not_found" }, { status: 404 });
 
-  const verifiedSet = await verifiedCreatorIds(admin, [target.id]);
-  const base = shapeCreator(target, verifiedSet.has(target.id));
+  const [verifiedSet, badges] = await Promise.all([
+    verifiedCreatorIds(admin, [target.id]),
+    resolveUserBadgeIds(admin, target.id, null),
+  ]);
+  const base = shapeCreator(target, verifiedSet.has(target.id), badges);
   const mine = target.id === viewer.id;
 
   if (!mine && (await blockedEitherWay(admin, viewer.id, target.id))) {

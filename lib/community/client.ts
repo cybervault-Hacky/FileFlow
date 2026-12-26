@@ -10,12 +10,20 @@ export interface Creator {
   displayName: string | null;
   avatarId: string | null;
   avatarUrl?: string | null;
+  frameId?: string | null;
   bio: string | null;
   websiteUrl: string | null;
+  githubUrl?: string | null;
+  portfolioUrl?: string | null;
+  twitterUrl?: string | null;
+  linkedinUrl?: string | null;
+  coverUrl?: string | null;
+  coverPreset?: string | null;
   creatorCategory: string | null;
   isProfilePublic: boolean;
   verifiedCreator: boolean;
   joinedAt: string | null;
+  badges?: string[];
 }
 
 export interface Post {

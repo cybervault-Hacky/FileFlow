@@ -25,7 +25,8 @@
     "test:pdftext": "tsc lib/pdf/content-stream.ts lib/pdf/text-edit.ts lib/pdf/page-editor.ts lib/pdf/pdf-validation.ts lib/pdf/pdf-download.ts lib/pdf/types.ts --outDir .test-build-pdftext --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --strict && node scripts/test-pdftext.cjs",
     "test:phase-d": "node scripts/test-phase-d.cjs",
     "test:custom-avatar": "node scripts/test-custom-avatar.cjs",
-    "test": "npm run test:supabase && npm run test:image && npm run test:pdf && npm run test:payments && npm run test:qr-payments && npm run test:membership && npm run test:credits && npm run test:social && npm run test:developer && npm run test:redeem && npm run test:admin && npm run test:billing && npm run test:expansion && npm run test:phaseb && npm run test:phasec && npm run test:pdftext && npm run test:phase-d && npm run test:custom-avatar"
+    "test:pro-upgrade": "node scripts/test-pro-upgrade-part1.cjs",
+    "test": "npm run test:supabase && npm run test:image && npm run test:pdf && npm run test:payments && npm run test:qr-payments && npm run test:membership && npm run test:credits && npm run test:social && npm run test:developer && npm run test:redeem && npm run test:admin && npm run test:billing && npm run test:expansion && npm run test:phaseb && npm run test:phasec && npm run test:pdftext && npm run test:phase-d && npm run test:custom-avatar && npm run test:pro-upgrade"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",

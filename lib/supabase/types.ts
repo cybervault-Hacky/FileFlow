@@ -6,6 +6,15 @@ export interface Profile {
   referral_code?: string | null;
   avatar_id?: string | null;
   avatar_url?: string | null;
+  frame_id?: string | null;
+  bio?: string | null;
+  website_url?: string | null;
+  github_url?: string | null;
+  portfolio_url?: string | null;
+  twitter_url?: string | null;
+  linkedin_url?: string | null;
+  cover_url?: string | null;
+  cover_preset?: string | null;
   created_at: string;
   updated_at: string;
 }

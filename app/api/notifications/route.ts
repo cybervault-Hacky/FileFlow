@@ -52,6 +52,7 @@ export async function GET() {
             displayName: actor.displayName,
             avatarId: actor.avatarId,
             avatarUrl: actor.avatarUrl,
+            frameId: actor.frameId,
             identityTier: actor.identityTier,
           }
         : null,
